@@ -13,6 +13,11 @@ type Win = {
   /** Prepared for several ships; for now a window has at most one. */
   ships: c.Ship[];
   speed: number;
+  /** Base name of the file the window was opened from or saved to. */
+  name: string | null;
+  /** The document as it was last loaded or saved; anything else is lost on closing. */
+  saved: c.Doc;
+  overlay: boolean;
 };
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -34,6 +39,45 @@ function pathOf(s: c.Spline) {
     paths.set(s, (p = { curve, table: c.arcTable(curve) }));
   }
   return p;
+}
+
+/** The same points as another curve type, for the comparison. */
+const variants = new WeakMap<c.Spline, Map<c.SplineType, c.Cubic[]>>();
+function variantOf(s: c.Spline, type: c.SplineType): c.Cubic[] {
+  let all = variants.get(s);
+  if (!all) variants.set(s, (all = new Map()));
+  let curve = all.get(type);
+  if (!curve) all.set(type, (curve = c.segments({ ...s, type })));
+  return curve;
+}
+
+const TYPE_LABELS: Record<c.SplineType, string> = { catmullrom: "Catmull-Rom", bezier: "Bézier", bspline: "B-Spline", natural: "Natürlich" };
+
+function stroke(g: CanvasRenderingContext2D, curve: c.Cubic[]): void {
+  g.beginPath();
+  curve.forEach(([a, b, d, e], i) => {
+    if (i === 0) g.moveTo(a.x, a.y);
+    g.bezierCurveTo(b.x, b.y, d.x, d.y, e.x, e.y);
+  });
+  g.stroke();
+}
+
+function drawOverlay(g: CanvasRenderingContext2D, s: c.Spline, color: (name: string) => string, height: number): void {
+  g.lineWidth = 1.5;
+  c.SPLINE_TYPES.forEach((type, i) => {
+    g.strokeStyle = g.fillStyle = color(`--t-${type}`);
+    // Different dash offsets keep curves visible that lie on top of each other.
+    if (type !== s.type) {
+      g.setLineDash([7, 6]);
+      g.lineDashOffset = i * 3;
+      stroke(g, variantOf(s, type));
+      g.setLineDash([]);
+    }
+    const y = height - 10 - (c.SPLINE_TYPES.length - 1 - i) * 15;
+    g.fillRect(8, y - 5, 16, 3);
+    g.font = `${type === s.type ? "bold " : ""}11px system-ui, sans-serif`;
+    g.fillText(TYPE_LABELS[type], 30, y);
+  });
 }
 
 const say = (text: string) => { $("status").textContent = text; };
@@ -60,14 +104,21 @@ function draw(w: Win): void {
     const on = s.name === doc.active;
     const { curve } = pathOf(s);
     g.globalAlpha = on ? 1 : 0.45;
-    g.strokeStyle = color("--curve");
-    g.lineWidth = 2;
-    g.beginPath();
-    curve.forEach(([a, b, d, e], i) => {
-      if (i === 0) g.moveTo(a.x, a.y);
-      g.bezierCurveTo(b.x, b.y, d.x, d.y, e.x, e.y);
-    });
-    g.stroke();
+    if (on && w.overlay && s.points.length > 1) drawOverlay(g, s, color, height);
+    // A B-spline does not run through its points, so their polygon shows the order.
+    if (on && s.type === "bspline" && s.points.length > 1) {
+      g.strokeStyle = color("--line");
+      g.lineWidth = 1;
+      g.setLineDash([3, 4]);
+      g.beginPath();
+      for (const p of s.points) g.lineTo(p.x, p.y);
+      if (s.closed) g.closePath();
+      g.stroke();
+      g.setLineDash([]);
+    }
+    g.strokeStyle = color(on && w.overlay ? `--t-${s.type}` : "--curve");
+    g.lineWidth = on && w.overlay ? 3 : 2;
+    stroke(g, curve);
     if (!on) continue;
     s.points.forEach((p, i) => {
       if (s.type === "bezier" && s.points.length > 1) {
@@ -148,6 +199,10 @@ function syncToolbar(): void {
   $<HTMLInputElement>("cClosed").checked = !!s?.closed;
   $<HTMLInputElement>("cClosed").disabled = !s;
   select.disabled = !s;
+  const type = $<HTMLSelectElement>("sActiveType");
+  type.disabled = !s;
+  if (s) type.value = c.TYPE_NAMES[s.type];
+  $<HTMLInputElement>("cOverlay").checked = !!active?.overlay;
   $<HTMLButtonElement>("bDelete").disabled = !s?.points.some((p) => p.id === active?.selected);
   $<HTMLButtonElement>("bUndo").disabled = !active?.history.canUndo;
   $<HTMLButtonElement>("bRedo").disabled = !active?.history.canRedo;
@@ -161,7 +216,7 @@ function syncToolbar(): void {
 function refresh(): void {
   for (const w of wins) {
     const s = activeOf(shown(w));
-    w.title.textContent = `Fenster ${w.no}` + (s ? ` · ${s.name} (${s.points.length})` : "");
+    w.title.textContent = `Fenster ${w.no}` + (w.name ? ` · ${w.name}` : "") + (s ? ` · ${s.name} (${s.points.length})` : "");
     w.el.classList.toggle("active", w === active);
     draw(w);
   }
@@ -245,7 +300,7 @@ function pointerUp(w: Win): void {
   refresh();
 }
 
-function openWindow(): Win {
+function openWindow(doc: c.Doc = c.emptyDoc(), name: string | null = null): Win {
   const no = ++counter;
   const el = document.createElement("section");
   el.className = "win";
@@ -254,7 +309,7 @@ function openWindow(): Win {
   el.innerHTML = `<div class="wh"><b></b><button type="button" title="Fenster schließen">×</button></div><canvas></canvas>`;
   const head = el.querySelector<HTMLElement>(".wh")!;
   const close = head.querySelector("button")!;
-  const w: Win = { no, el, canvas: el.querySelector("canvas")!, title: head.querySelector("b")!, history: new c.History(), selected: null, drag: null, ships: [], speed: c.DEFAULT_SPEED };
+  const w: Win = { no, el, canvas: el.querySelector("canvas")!, title: head.querySelector("b")!, history: new c.History(doc), selected: null, drag: null, ships: [], speed: c.DEFAULT_SPEED, name, saved: doc, overlay: false };
   wins.push(w);
   desk.append(el);
   el.addEventListener("pointerdown", () => focus(w));
@@ -270,10 +325,10 @@ function openWindow(): Win {
     head.onpointerup = head.onpointercancel = () => { head.onpointermove = null; };
   });
 
-  // Nothing can be saved yet, so a window with content asks once more.
+  // A window with unsaved content asks once more.
   let armed = 0;
   close.addEventListener("click", () => {
-    if (w.history.doc.splines.length && !armed) {
+    if (w.history.doc.splines.length && w.history.doc !== w.saved && !armed) {
       close.textContent = "Verwerfen?";
       armed = window.setTimeout(() => { close.textContent = "×"; armed = 0; }, 3000);
       return;
@@ -311,9 +366,111 @@ function print(text: string, cls = ""): void {
   log.scrollTop = log.scrollHeight;
 }
 
+/** Status line and console, for messages that arrive later than the command. */
+function report(text: string, ok = true): void {
+  say(text);
+  print(text, ok ? "" : "err");
+}
+
+let downloads: any = null;
+
+/** Saves through Claude; outside Claude as an ordinary browser download. */
+async function save(w: Win): Promise<void> {
+  const doc = w.history.doc;
+  const base = (w.name ?? `Fenster${w.no}`).replace(/[^\p{L}\p{N} ._-]/gu, "_");
+  const filename = base + c.FILE_SUFFIX;
+  try {
+    const data = new Blob([c.toJson({ doc, speed: w.speed })], { type: "application/json" });
+    if (downloads) await downloads.save({ filename, data });
+    else if (!(window as any).claude) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(data);
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } else throw new Error("Saving is not available in this view.");
+    w.saved = doc;
+    w.name = base;
+    report(`${filename} saved.`);
+  } catch (e) {
+    report(`${filename} was not saved. ${e instanceof Error ? e.message : (e as any)?.message ?? ""}`, false);
+  }
+  refresh();
+}
+
+/** Calls handler with every file the person picked. */
+function onPick(id: string, handler: (name: string, text: string) => void): void {
+  const input = $<HTMLInputElement>(id);
+  input.addEventListener("change", async () => {
+    for (const file of Array.from(input.files ?? [])) {
+      try {
+        if (file.size > 5_000_000) throw new Error("The file is too large.");
+        handler(file.name, await file.text());
+      } catch (e) {
+        report(`${file.name}: ${e instanceof Error ? e.message : String(e)}`, false);
+      }
+    }
+    input.value = "";
+    refresh();
+  });
+}
+
+function openContent(name: string, text: string): void {
+  const { doc, speed } = c.fromJson(text);
+  const w = openWindow(doc, name.replace(/(\.splines)?\.json$/i, ""));
+  w.speed = speed;
+  report(`${name} opened.`);
+}
+
+function runFile(name: string, text: string): void {
+  print(`// ${name}`, "cmd");
+  const result = runScript(text);
+  say(result ? `${name} finished.` : `${name} stopped with an error.`);
+}
+
+/** Runs several lines and writes them to the console. */
+function runScript(text: string): boolean {
+  const run = c.runScript(app, text);
+  for (const step of run.steps) {
+    print(`> ${step.command}`, "cmd");
+    if (step.text) print(step.text, step.ok ? "" : "err");
+    if (!step.ok) print(`Stopped at line ${step.line}.`, "err");
+  }
+  refresh();
+  return run.ok;
+}
+
+function applyModern(on: boolean): void {
+  document.documentElement.classList.toggle("modern", on);
+  $<HTMLInputElement>("cModern").checked = on;
+  refresh();
+}
+
 const app: c.App = {
   history: () => (active ?? openWindow()).history,
   newWindow: () => `Fenster ${openWindow().no} opened.`,
+  save: () => {
+    const w = active ?? openWindow();
+    void save(w);
+    return "";
+  },
+  openFile: () => {
+    $<HTMLInputElement>("fileOpen").click();
+    return "";
+  },
+  openScript: () => {
+    $<HTMLInputElement>("fileScript").click();
+    return "";
+  },
+  setOverlay: (on) => {
+    (active ?? openWindow()).overlay = on;
+    return `Comparison ${on ? "on" : "off"}.`;
+  },
+  setModern: (on) => {
+    applyModern(on);
+    try { localStorage.setItem("splines.modern", on ? "1" : "0"); } catch { /* only a convenience */ }
+    return `Modern look ${on ? "on" : "off"}.`;
+  },
   selectWindow: (n) => {
     const w = wins.find((x) => x.no === n);
     if (!w) throw new Error(`No window ${n}. Open: ${wins.map((x) => x.no).join(", ") || "none"}`);
@@ -389,13 +546,7 @@ cmd.addEventListener("paste", (e) => {
   const text = e.clipboardData?.getData("text") ?? "";
   if (!/\n/.test(text.trim())) return;
   e.preventDefault();
-  const all = text.split(/\r?\n/);
-  for (let i = 0; i < all.length; i++) {
-    if (!submit(all[i])) {
-      print(`Stopped at line ${i + 1}.`, "err");
-      break;
-    }
-  }
+  runScript(text);
 });
 
 $("bFly").addEventListener("click", () => run(active?.ships.some((x) => x.flying) ? "Ship.Stop" : "Ship.Fly"));
@@ -409,6 +560,14 @@ $("sSample").addEventListener("change", () => {
   if (select.value) run(`Spline.Sample ${select.value}`);
   select.value = "";
 });
+$("sActiveType").addEventListener("change", () => run(`Spline.SetType ${$<HTMLSelectElement>("sActiveType").value}`));
+$("cOverlay").addEventListener("change", () => run(`Window.Overlay ${$<HTMLInputElement>("cOverlay").checked ? "On" : "Off"}`));
+$("cModern").addEventListener("change", () => run(`Application.ModernLook ${$<HTMLInputElement>("cModern").checked ? "On" : "Off"}`));
+$("bOpen").addEventListener("click", () => run("File.Open"));
+$("bSave").addEventListener("click", () => run("File.Save"));
+$("bScript").addEventListener("click", () => run("Script.Run"));
+onPick("fileOpen", openContent);
+onPick("fileScript", runFile);
 $("bWindow").addEventListener("click", () => run("Window.New"));
 $("bSpline").addEventListener("click", () => {
   const doc = app.history().doc;
@@ -424,13 +583,21 @@ function deleteSelected(): void {
 $("bDelete").addEventListener("click", deleteSelected);
 $("bUndo").addEventListener("click", () => run("Edit.Undo"));
 $("bRedo").addEventListener("click", () => run("Edit.Redo"));
-$("bConsole").addEventListener("click", () => {
+function toggleConsole(): void {
   const panel = $("console");
   panel.hidden = !panel.hidden;
   if (!panel.hidden) cmd.focus();
-});
+}
+$("bConsole").addEventListener("click", toggleConsole);
 
 document.addEventListener("keydown", (e) => {
+  const mod = e.metaKey || e.ctrlKey;
+  const key = e.key.toLowerCase();
+  if (mod && !e.shiftKey && (key === "s" || key === "o")) {
+    e.preventDefault();
+    run(key === "s" ? "File.Save" : "File.Open");
+    return;
+  }
   if ((e.target as HTMLElement).matches("input[type=text], input[type=number], select")) return;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
     e.preventDefault();
@@ -442,5 +609,63 @@ document.addEventListener("keydown", (e) => {
 });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", refresh);
 
+try { applyModern(localStorage.getItem("splines.modern") === "1"); } catch { /* storage may be blocked */ }
 openWindow();
 print("Welcome to Splines. Click into the window to set points, or try Application.Help");
+
+/** Icon of the installed app: the saucer on its path. */
+function icon(): string {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 256;
+  const g = cv.getContext("2d")!;
+  g.fillStyle = "#1c2a4a";
+  g.beginPath();
+  g.roundRect(8, 8, 240, 240, 52);
+  g.fill();
+  g.strokeStyle = "#6f9dff";
+  g.lineWidth = 10;
+  g.lineCap = "round";
+  g.beginPath();
+  g.moveTo(36, 204);
+  g.bezierCurveTo(90, 90, 150, 250, 220, 170);
+  g.stroke();
+  g.imageSmoothingEnabled = false;
+  g.shadowColor = "#fff";
+  g.shadowBlur = 8;
+  g.drawImage(saucer, 56, 40, 144, 144);
+  return cv.toDataURL("image/png");
+}
+
+(async () => {
+  const claude = (window as any).claude;
+  if (!claude?.use) return;
+  downloads = await claude.use("downloads");
+  const desktop = await claude.use("desktop");
+  if (!desktop?.Menu) return;
+  await saucer.decode().catch(() => {});
+  desktop.app?.dock.setIcon(icon()).catch(() => {});
+  const item = (label: string, line: string, accelerator?: string) => ({ label, accelerator, click: () => run(line) });
+  // Entries with a key in the label are handled by the page itself; an accelerator would run them twice.
+  desktop.Menu.setApplicationMenu([
+    { label: "Datei", submenu: [
+      item("Neues Fenster", "Window.New", "CmdOrCtrl+N"),
+      item("Öffnen … (⌘O)", "File.Open"),
+      item("Speichern (⌘S)", "File.Save"),
+      { type: "separator" },
+      item("Skript ausführen …", "Script.Run"),
+    ] },
+    { role: "editMenu" },
+    { label: "Spline", submenu: [
+      item("Rückgängig (⌘Z)", "Edit.Undo"),
+      item("Wiederholen (Umschalt+⌘Z)", "Edit.Redo"),
+      { type: "separator" },
+      item("Fliegen", "Ship.Fly"),
+      item("Stopp", "Ship.Stop"),
+    ] },
+    { label: "Ansicht", submenu: [
+      { label: "Konsole ein/aus", accelerator: "CmdOrCtrl+Shift+R", click: toggleConsole },
+      { label: "Vergleich ein/aus", click: () => run(`Window.Overlay ${active?.overlay ? "Off" : "On"}`) },
+      { label: "Modern look ein/aus", click: () => run(`Application.ModernLook ${$<HTMLInputElement>("cModern").checked ? "Off" : "On"}`) },
+    ] },
+  ]).catch(() => {});
+})();

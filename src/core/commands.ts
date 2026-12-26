@@ -2,7 +2,7 @@
 // are derived from it. Notation as in Grids: Object.Method arguments, // starts a comment.
 
 import * as d from "./document.ts";
-import { segments } from "./geometry.ts";
+import { segments, SPLINE_TYPES, TYPE_NAMES } from "./geometry.ts";
 import { arcTable } from "./arclength.ts";
 import { SAMPLES } from "./samples.ts";
 import type { SplineType } from "./geometry.ts";
@@ -17,6 +17,11 @@ export type App = {
   fly(): string;
   stop(): string;
   setSpeed(speed: number): string;
+  save(): string;
+  openFile(): string;
+  openScript(): string;
+  setOverlay(on: boolean): string;
+  setModern(on: boolean): string;
 };
 
 export type Command = {
@@ -30,7 +35,19 @@ export type Command = {
 
 export type Result = { ok: boolean; text: string };
 
-const TYPES: Record<string, SplineType> = { catmullrom: "catmullrom", bezier: "bezier" };
+const TYPE_CHOICES = SPLINE_TYPES.map((t) => TYPE_NAMES[t]);
+
+function splineType(text: string): SplineType {
+  const t = SPLINE_TYPES.find((x) => x === text.toLowerCase());
+  if (!t) throw new Error(`Type must be one of: ${TYPE_CHOICES.join(", ")}.`);
+  return t;
+}
+
+function onOff(text: string): boolean {
+  const word = text.toLowerCase();
+  if (word !== "on" && word !== "off") throw new Error("Use On or Off.");
+  return word === "on";
+}
 
 function num(text: string): number {
   const n = Number(text);
@@ -49,10 +66,15 @@ const count = (doc: d.Doc) => `${d.activeSpline(doc).name}: ${d.activeSpline(doc
 export const COMMANDS: readonly Command[] = [
   { name: "Application.Help", usage: "", help: "List all commands.", args: 0, run: () => helpText() },
   { name: "Application.Clear", usage: "", help: "Clear the console.", args: 0, run: (a) => (a.clearLog(), "") },
+  { name: "Application.ModernLook", usage: "on|off", help: "Switch the modern look.", args: 1, choices: ["On", "Off"],
+    run: (a, [v]) => a.setModern(onOff(v)) },
   { name: "Edit.Redo", usage: "", help: "Redo the last undone change.", args: 0,
     run: (a) => (a.history().redo() ? "Redone." : "Nothing to redo.") },
   { name: "Edit.Undo", usage: "", help: "Undo the last change.", args: 0,
     run: (a) => (a.history().undo() ? "Undone." : "Nothing to undo.") },
+  { name: "File.Open", usage: "", help: "Open a *.splines.json file in a new window.", args: 0, run: (a) => a.openFile() },
+  { name: "File.Save", usage: "", help: "Save the current window as *.splines.json.", args: 0, run: (a) => a.save() },
+  { name: "Script.Run", usage: "", help: "Pick a script file and run it.", args: 0, run: (a) => a.openScript() },
   { name: "Ship.Fly", usage: "", help: "Start the ship on the active spline.", args: 0, run: (a) => a.fly() },
   { name: "Ship.SetSpeed", usage: "n", help: "Speed in pixels per second.", args: 1, run: (a, [n]) => a.setSpeed(num(n)) },
   { name: "Ship.Stop", usage: "", help: "Stop the ship where it is.", args: 0, run: (a) => a.stop() },
@@ -80,11 +102,10 @@ export const COMMANDS: readonly Command[] = [
     } },
   { name: "Spline.MovePoint", usage: "n x y", help: "Move point n.", args: 3,
     run: (a, [n, x, y]) => edit(a, (doc) => d.movePoint(doc, num(n), num(x), num(y)), count) },
-  { name: "Spline.New", usage: "name type", help: "Create a spline (CatmullRom or Bezier).", args: 2,
-    choices: ["CatmullRom", "Bezier"],
+  { name: "Spline.New", usage: "name type", help: "Create a spline (CatmullRom, Bezier, BSpline or Natural).", args: 2,
+    choices: TYPE_CHOICES,
     run: (a, [name, type]) => {
-      const t = TYPES[type.toLowerCase()];
-      if (!t) throw new Error("Type must be CatmullRom or Bezier.");
+      const t = splineType(type);
       return edit(a, (doc) => d.newSpline(doc, name, t), () => `${name} created.`);
     } },
   { name: "Spline.Open", usage: "", help: "Open the path.", args: 0,
@@ -101,7 +122,15 @@ export const COMMANDS: readonly Command[] = [
     run: (a, [name]) => edit(a, (doc) => d.selectSpline(doc, name), (doc) => `${doc.active} is active.`) },
   { name: "Spline.SetHandle", usage: "n dx dy", help: "Set the handle of point n (Bezier only).", args: 3,
     run: (a, [n, x, y]) => edit(a, (doc) => d.setHandle(doc, num(n), { x: num(x), y: num(y) }), count) },
+  { name: "Spline.SetType", usage: "type", help: "Change the curve type of the active spline.", args: 1,
+    choices: TYPE_CHOICES,
+    run: (a, [type]) => {
+      const t = splineType(type);
+      return edit(a, (doc) => d.setType(doc, t), (doc) => `${d.activeSpline(doc).name} is ${TYPE_NAMES[t]}.`);
+    } },
   { name: "Window.New", usage: "", help: "Open a new window.", args: 0, run: (a) => a.newWindow() },
+  { name: "Window.Overlay", usage: "on|off", help: "Show the active points with all curve types.", args: 1, choices: ["On", "Off"],
+    run: (a, [v]) => a.setOverlay(onOff(v)) },
   { name: "Window.Select", usage: "n", help: "Make window n the current one.", args: 1,
     run: (a, [n]) => a.selectWindow(num(n)) },
 ];
@@ -116,17 +145,25 @@ const find = (name: string) => COMMANDS.find((c) => c.name.toLowerCase() === nam
 
 /** Runs one line. Empty lines and comments do nothing. */
 export function execute(app: App, line: string): Result {
-  const words = line.replace(/\/\/.*$/, "").trim().split(/\s+/).filter(Boolean);
-  if (!words.length) return { ok: true, text: "" };
-  const [name, ...args] = words;
-  const cmd = find(name);
-  if (!cmd) return { ok: false, text: `Unknown command "${name}". Try Application.Help` };
-  if (args.length !== cmd.args) return { ok: false, text: `Usage: ${cmd.name} ${cmd.usage}`.trim() };
+  const p = parse(line);
+  if (!p) return { ok: true, text: "" };
+  if ("error" in p) return { ok: false, text: p.error };
   try {
-    return { ok: true, text: cmd.run(app, args) };
+    return { ok: true, text: p.cmd.run(app, p.args) };
   } catch (e) {
     return { ok: false, text: e instanceof Error ? e.message : String(e) };
   }
+}
+
+/** Splits a line into command and arguments, or says why it cannot run. Empty lines and comments give null. */
+export function parse(line: string): { cmd: Command; args: string[] } | { error: string } | null {
+  const words = line.replace(/\/\/.*$/, "").trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return null;
+  const [name, ...args] = words;
+  const cmd = find(name);
+  if (!cmd) return { error: `Unknown command "${name}". Try Application.Help` };
+  if (args.length !== cmd.args) return { error: `Usage: ${cmd.name} ${cmd.usage}`.trim() };
+  return { cmd, args };
 }
 
 /** The line that Tab or the right arrow would produce, or "" when there is nothing to propose. */

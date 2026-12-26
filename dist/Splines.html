@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Splines</title>
-<meta name="claude:search" content="Splines draws Catmull-Rom and Bézier curves with the mouse or with console commands, in several movable windows with undo and redo. A small saucer flies along the paths at constant speed.">
+<meta name="claude:search" content="Splines draws Catmull-Rom and Bézier curves with the mouse or with console commands, in several movable windows with undo and redo. Also B-spline and natural spline, a comparison of the types, scripts and saving as JSON. A small saucer flies along the paths at constant speed.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": []}</script>
 <style>
-  :root { color-scheme: light dark; --bg:#e6e6e6; --bar:#7d7d7d; --panel:#f4f4f4; --head:#8a8a8a; --ink:#222; --line:#888; --curve:#1457c8; --point:#c0392b; --handle:#2e8b57; --halo:transparent; }
+  :root { color-scheme: light dark; --bg:#e6e6e6; --bar:#7d7d7d; --panel:#f4f4f4; --head:#8a8a8a; --ink:#222; --line:#888; --curve:#1457c8; --point:#c0392b; --handle:#2e8b57; --halo:transparent; --t-catmullrom:#1457c8; --t-bezier:#d2691e; --t-bspline:#1e8449; --t-natural:#8e44ad; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#1c1c1e; --bar:#3a3a3d; --panel:#242427; --head:#46464a; --ink:#e2e2e6; --line:#55555a; --curve:#6f9dff; --point:#ff7b6b; --handle:#6fcf88; --halo:rgba(255,255,255,.9); }
+    :root { --bg:#1c1c1e; --bar:#3a3a3d; --panel:#242427; --head:#46464a; --ink:#e2e2e6; --line:#55555a; --curve:#6f9dff; --point:#ff7b6b; --handle:#6fcf88; --halo:rgba(255,255,255,.9); --t-catmullrom:#6f9dff; --t-bezier:#ffaa5c; --t-bspline:#6fcf88; --t-natural:#c79bf2; }
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
   body { display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 14px system-ui, sans-serif; overflow: hidden; }
-  button, select { font: inherit; padding: 3px 10px; }
+  button, select { font: inherit; padding: 3px 8px; }
   button:disabled { opacity: .45; }
-  header { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 9px 14px; background: var(--bar); color: #fff; }
+  header { display: flex; flex-wrap: wrap; gap: 7px 9px; align-items: center; padding: 9px 14px; background: var(--bar); color: #fff; }
   header h1 { margin: 0 8px 0 0; font-size: 19px; }
   header input[type=number] { width: 72px; font: inherit; }
   header label { display: flex; gap: 6px; align-items: center; }
@@ -38,15 +38,34 @@
   .ghost { position: absolute; inset: 0; padding: 4px 6px; border: 1px solid transparent; white-space: pre; overflow: hidden; pointer-events: none; color: #7d7d7d; }
   .ghost span { visibility: hidden; }
   #cmd { position: relative; width: 100%; background: transparent; color: #fff; border: 1px solid #666; padding: 4px 6px; font: inherit; }
+  /* Modern look: same colour variables, quieter bars and rounded shapes. */
+  :root.modern { --bg:#eef0f4; --bar:#ffffff; --panel:#ffffff; --head:#f6f7f9; --ink:#1d1d1f; --line:#d8dbe2; --curve:#0a66d8; }
+  @media (prefers-color-scheme: dark) {
+    :root.modern { --bg:#111216; --bar:#1b1d23; --panel:#1b1d23; --head:#23262d; --ink:#e8e9ed; --line:#343741; --curve:#5e9bff; }
+  }
+  .modern header { color: var(--ink); border-bottom: 1px solid var(--line); }
+  .modern button, .modern select, .modern input[type=number] { color: var(--ink); background: var(--head); border: 1px solid var(--line); border-radius: 8px; padding: 4px 11px; }
+  .modern button:hover:enabled { border-color: var(--curve); }
+  .modern input[type=checkbox] { accent-color: var(--curve); }
+  .modern .win { border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+  .modern .win.active { outline: 1px solid var(--curve); }
+  .modern .wh { color: var(--ink); border-bottom: 1px solid var(--line); padding-top: 6px; padding-bottom: 6px; }
 </style>
 </head>
 <body>
 <header>
   <h1>Splines</h1>
   <button id="bWindow" type="button">Neues Fenster</button>
-  <label>Typ <select id="sType"><option value="CatmullRom">Catmull-Rom</option><option value="Bezier">Bézier</option></select></label>
+  <button id="bOpen" type="button" title="Cmd+O">Öffnen …</button>
+  <button id="bSave" type="button" title="Cmd+S">Speichern</button>
+  <button id="bScript" type="button">Skript …</button>
+  <input id="fileOpen" type="file" accept=".json" multiple hidden>
+  <input id="fileScript" type="file" accept=".txt" hidden>
+  <label>Neu als <select id="sType"><option value="CatmullRom">Catmull-Rom</option><option value="Bezier">Bézier</option><option value="BSpline">B-Spline</option><option value="Natural">Natürlich</option></select></label>
   <button id="bSpline" type="button">Neuer Spline</button>
   <label>Aktiv <select id="sSpline"></select></label>
+  <label>Typ <select id="sActiveType"><option value="CatmullRom">Catmull-Rom</option><option value="Bezier">Bézier</option><option value="BSpline">B-Spline</option><option value="Natural">Natürlich</option></select></label>
+  <label><input id="cOverlay" type="checkbox"> Vergleich</label>
   <label><input id="cClosed" type="checkbox"> geschlossen</label>
   <button id="bDelete" type="button">Punkt löschen</button>
   <button id="bUndo" type="button" title="Cmd+Z">Rückgängig</button>
@@ -55,6 +74,7 @@
   <button id="bFly" type="button">Fliegen</button>
   <label>Tempo <input id="iSpeed" type="number" min="1" max="2000" step="10" value="150"> px/s</label>
   <button id="bConsole" type="button">Konsole</button>
+  <label><input id="cModern" type="checkbox"> Modern look</label>
 </header>
 <main id="desk"></main>
 <div id="status" role="status"></div>
@@ -66,6 +86,8 @@
 "use strict";
 (() => {
   // src/core/geometry.ts
+  var SPLINE_TYPES = ["catmullrom", "bezier", "bspline", "natural"];
+  var TYPE_NAMES = { catmullrom: "CatmullRom", bezier: "Bezier", bspline: "BSpline", natural: "Natural" };
   function autoHandle(shape, i) {
     const pts = shape.points;
     const n = pts.length;
@@ -78,17 +100,52 @@
     const own = shape.type === "bezier" ? shape.points[i].handle : void 0;
     return own ?? autoHandle(shape, i);
   }
+  function bsplineSegments(shape) {
+    const pts = shape.points;
+    const n = pts.length;
+    const mirror = (a, b) => ({ x: 2 * a.x - b.x, y: 2 * a.y - b.y });
+    const at = (k) => {
+      if (shape.closed) return pts[(k + n) % n];
+      if (k < 0) return mirror(pts[0], pts[1]);
+      if (k >= n) return mirror(pts[n - 1], pts[n - 2]);
+      return pts[k];
+    };
+    const mix = (a, wa, b, wb, c, wc) => ({ x: (a.x * wa + b.x * wb + c.x * wc) / 6, y: (a.y * wa + b.y * wb + c.y * wc) / 6 });
+    return Array.from({ length: shape.closed ? n : n - 1 }, (_, i) => {
+      const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
+      return [mix(p0, 1, p1, 4, p2, 1), mix(p1, 4, p2, 2, p2, 0), mix(p1, 2, p2, 4, p2, 0), mix(p1, 1, p2, 4, p3, 1)];
+    });
+  }
+  function naturalTangents(shape) {
+    const pts = shape.points;
+    const n = pts.length;
+    const d = pts.map(() => ({ x: 0, y: 0 }));
+    for (let round2 = 0; round2 < 60; round2++) {
+      for (let i = 0; i < n; i++) {
+        const first = !shape.closed && i === 0;
+        const last = !shape.closed && i === n - 1;
+        const prev = first ? i : (i - 1 + n) % n;
+        const next = last ? i : (i + 1) % n;
+        const solve = (k) => (3 * (pts[next][k] - pts[prev][k]) - (first ? 0 : d[prev][k]) - (last ? 0 : d[next][k])) / (first || last ? 2 : 4);
+        d[i] = { x: solve("x"), y: solve("y") };
+      }
+    }
+    return d;
+  }
   function segments(shape) {
     const n = shape.points.length;
     if (n < 2) return [];
+    if (shape.type === "bspline") return bsplineSegments(shape);
+    const tangents = shape.type === "natural" ? naturalTangents(shape) : null;
+    const handle = (i) => tangents ? { x: tangents[i].x / 3, y: tangents[i].y / 3 } : handleOf(shape, i);
     const count2 = shape.closed ? n : n - 1;
     const out = [];
     for (let i = 0; i < count2; i++) {
       const j = (i + 1) % n;
       const a = shape.points[i];
       const b = shape.points[j];
-      const ha = handleOf(shape, i);
-      const hb = handleOf(shape, j);
+      const ha = handle(i);
+      const hb = handle(j);
       out.push([
         { x: a.x, y: a.y },
         { x: a.x + ha.x, y: a.y + ha.y },
@@ -277,6 +334,9 @@
     for (const p of points) next = addPoint(next, p.x, p.y);
     return setClosed(next, closed);
   }
+  function setType(doc, type) {
+    return change(doc, (s) => s.type === type ? s : { ...s, type });
+  }
 
   // src/core/ship.ts
   var DEFAULT_SPEED = 150;
@@ -306,7 +366,17 @@
   };
 
   // src/core/commands.ts
-  var TYPES = { catmullrom: "catmullrom", bezier: "bezier" };
+  var TYPE_CHOICES = SPLINE_TYPES.map((t) => TYPE_NAMES[t]);
+  function splineType(text) {
+    const t = SPLINE_TYPES.find((x) => x === text.toLowerCase());
+    if (!t) throw new Error(`Type must be one of: ${TYPE_CHOICES.join(", ")}.`);
+    return t;
+  }
+  function onOff(text) {
+    const word = text.toLowerCase();
+    if (word !== "on" && word !== "off") throw new Error("Use On or Off.");
+    return word === "on";
+  }
   function num(text) {
     const n = Number(text);
     if (text.trim() === "" || !Number.isFinite(n)) throw new Error(`Not a number: ${text}`);
@@ -322,6 +392,14 @@
     { name: "Application.Help", usage: "", help: "List all commands.", args: 0, run: () => helpText() },
     { name: "Application.Clear", usage: "", help: "Clear the console.", args: 0, run: (a) => (a.clearLog(), "") },
     {
+      name: "Application.ModernLook",
+      usage: "on|off",
+      help: "Switch the modern look.",
+      args: 1,
+      choices: ["On", "Off"],
+      run: (a, [v]) => a.setModern(onOff(v))
+    },
+    {
       name: "Edit.Redo",
       usage: "",
       help: "Redo the last undone change.",
@@ -335,6 +413,9 @@
       args: 0,
       run: (a) => a.history().undo() ? "Undone." : "Nothing to undo."
     },
+    { name: "File.Open", usage: "", help: "Open a *.splines.json file in a new window.", args: 0, run: (a) => a.openFile() },
+    { name: "File.Save", usage: "", help: "Save the current window as *.splines.json.", args: 0, run: (a) => a.save() },
+    { name: "Script.Run", usage: "", help: "Pick a script file and run it.", args: 0, run: (a) => a.openScript() },
     { name: "Ship.Fly", usage: "", help: "Start the ship on the active spline.", args: 0, run: (a) => a.fly() },
     { name: "Ship.SetSpeed", usage: "n", help: "Speed in pixels per second.", args: 1, run: (a, [n]) => a.setSpeed(num(n)) },
     { name: "Ship.Stop", usage: "", help: "Stop the ship where it is.", args: 0, run: (a) => a.stop() },
@@ -400,12 +481,11 @@
     {
       name: "Spline.New",
       usage: "name type",
-      help: "Create a spline (CatmullRom or Bezier).",
+      help: "Create a spline (CatmullRom, Bezier, BSpline or Natural).",
       args: 2,
-      choices: ["CatmullRom", "Bezier"],
+      choices: TYPE_CHOICES,
       run: (a, [name, type]) => {
-        const t = TYPES[type.toLowerCase()];
-        if (!t) throw new Error("Type must be CatmullRom or Bezier.");
+        const t = splineType(type);
         return edit(a, (doc) => newSpline(doc, name, t), () => `${name} created.`);
       }
     },
@@ -443,7 +523,26 @@
       args: 3,
       run: (a, [n, x, y]) => edit(a, (doc) => setHandle(doc, num(n), { x: num(x), y: num(y) }), count)
     },
+    {
+      name: "Spline.SetType",
+      usage: "type",
+      help: "Change the curve type of the active spline.",
+      args: 1,
+      choices: TYPE_CHOICES,
+      run: (a, [type]) => {
+        const t = splineType(type);
+        return edit(a, (doc) => setType(doc, t), (doc) => `${activeSpline(doc).name} is ${TYPE_NAMES[t]}.`);
+      }
+    },
     { name: "Window.New", usage: "", help: "Open a new window.", args: 0, run: (a) => a.newWindow() },
+    {
+      name: "Window.Overlay",
+      usage: "on|off",
+      help: "Show the active points with all curve types.",
+      args: 1,
+      choices: ["On", "Off"],
+      run: (a, [v]) => a.setOverlay(onOff(v))
+    },
     {
       name: "Window.Select",
       usage: "n",
@@ -459,17 +558,23 @@
   }
   var find = (name) => COMMANDS.find((c) => c.name.toLowerCase() === name.toLowerCase());
   function execute(app2, line) {
-    const words = line.replace(/\/\/.*$/, "").trim().split(/\s+/).filter(Boolean);
-    if (!words.length) return { ok: true, text: "" };
-    const [name, ...args] = words;
-    const cmd2 = find(name);
-    if (!cmd2) return { ok: false, text: `Unknown command "${name}". Try Application.Help` };
-    if (args.length !== cmd2.args) return { ok: false, text: `Usage: ${cmd2.name} ${cmd2.usage}`.trim() };
+    const p = parse(line);
+    if (!p) return { ok: true, text: "" };
+    if ("error" in p) return { ok: false, text: p.error };
     try {
-      return { ok: true, text: cmd2.run(app2, args) };
+      return { ok: true, text: p.cmd.run(app2, p.args) };
     } catch (e) {
       return { ok: false, text: e instanceof Error ? e.message : String(e) };
     }
+  }
+  function parse(line) {
+    const words = line.replace(/\/\/.*$/, "").trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return null;
+    const [name, ...args] = words;
+    const cmd2 = find(name);
+    if (!cmd2) return { error: `Unknown command "${name}". Try Application.Help` };
+    if (args.length !== cmd2.args) return { error: `Usage: ${cmd2.name} ${cmd2.usage}`.trim() };
+    return { cmd: cmd2, args };
   }
   function propose(line) {
     if (!line.trim()) return "";
@@ -486,8 +591,89 @@
     return choice ? line + choice.slice(m[2].length) : "";
   }
 
+  // src/core/script.ts
+  function runScript(app2, text) {
+    const lines2 = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+    for (let i = 0; i < lines2.length; i++) {
+      const p = parse(lines2[i]);
+      if (p && "error" in p) return { ok: false, steps: [{ line: i + 1, command: lines2[i].trim(), ok: false, text: p.error }] };
+    }
+    const steps = [];
+    for (let i = 0; i < lines2.length; i++) {
+      if (!parse(lines2[i])) continue;
+      const r = execute(app2, lines2[i]);
+      steps.push({ line: i + 1, command: lines2[i].trim(), ok: r.ok, text: r.text });
+      if (!r.ok) return { ok: false, steps };
+    }
+    return { ok: true, steps };
+  }
+
+  // src/core/files.ts
+  var FILE_SUFFIX = ".splines.json";
+  var MAX_SPLINES = 200;
+  var MAX_POINTS = 1e4;
+  function toJson({ doc, speed }) {
+    const splines = doc.splines.map((s) => ({
+      name: s.name,
+      type: s.type,
+      closed: s.closed,
+      points: s.points.map(({ x, y, handle }) => handle ? { x, y, handle } : { x, y })
+    }));
+    return JSON.stringify({ format: "splines", version: 1, speed, active: doc.active, splines }, null, 2) + "\n";
+  }
+  function object(value, what) {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(`${what} is not an object.`);
+    return value;
+  }
+  function list(value, what, max) {
+    if (!Array.isArray(value)) throw new Error(`${what} is not a list.`);
+    if (value.length > max) throw new Error(`${what} has more than ${max} entries.`);
+    return value;
+  }
+  function vec(value, what) {
+    const o = object(value, what);
+    if (typeof o.x !== "number" || typeof o.y !== "number") throw new Error(`${what} needs numbers x and y.`);
+    return { x: o.x, y: o.y };
+  }
+  function fromJson(text) {
+    let raw;
+    try {
+      raw = JSON.parse(text.replace(/^\uFEFF/, ""));
+    } catch {
+      throw new Error("This is not a JSON file.");
+    }
+    const root = object(raw, "The file");
+    if (root.format !== "splines") throw new Error("This is not a splines file.");
+    if (root.version !== 1) throw new Error(`Unknown file version: ${String(root.version)}.`);
+    let doc = emptyDoc();
+    let points = 0;
+    for (const item of list(root.splines, "splines", MAX_SPLINES)) {
+      const s = object(item, "A spline");
+      if (typeof s.name !== "string" || /\s/.test(s.name) || !s.name) throw new Error("A spline needs a name without spaces.");
+      if (!SPLINE_TYPES.includes(s.type)) throw new Error(`${s.name}: unknown type ${String(s.type)}.`);
+      doc = newSpline(doc, s.name, s.type);
+      const all = list(s.points, `${s.name}: points`, MAX_POINTS);
+      points += all.length;
+      if (points > MAX_POINTS) throw new Error(`The file has more than ${MAX_POINTS} points.`);
+      all.forEach((p, i) => {
+        const what = `${s.name}: point ${i + 1}`;
+        const at = vec(p, what);
+        doc = addPoint(doc, at.x, at.y);
+        const handle = p.handle;
+        if (handle !== void 0) {
+          const bezier = { ...doc, splines: doc.splines.map((x) => x.name === s.name ? { ...x, type: "bezier" } : x) };
+          const set = setHandle(bezier, i + 1, vec(handle, `${what}: handle`));
+          doc = { ...set, splines: set.splines.map((x) => x.name === s.name ? { ...x, type: s.type } : x) };
+        }
+      });
+      doc = setClosed(doc, s.closed === true);
+    }
+    if (typeof root.active === "string" && root.active) doc = selectSpline(doc, root.active);
+    return { doc, speed: root.speed === void 0 ? DEFAULT_SPEED : checkSpeed(Number(root.speed)) };
+  }
+
   // src/assets/saucer.png
-  var saucer_default = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAwklEQVR42u2W0QmAMAxEnaNrdKfu1Dlcw50qVAXRpLmEhiAYuJ/a5p4mNC7LH5+OnFtXlPmaUlcMRDhAeAl+gFCAy/ipMGN3iJtBKYXVfBDAVISZZU7BSGt2CMJ82w7dk6NrOgjmrawAegim5pYSsA3KAp0PsoNUAK4aRa21ect+w7l+Dae6iz0hdb6nXgCxJRAaEmlYSw589CKNa8mB3Iaj5FP2mA/N3keOX/DnBCmFPJiooaIYVpoz+Byw3JromTN25aEafR6xv+UAAAAASUVORK5CYII=";
+  var saucer_default = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAWfmNhQlgAABZ+anVtYgAAAB5qdW1kYzJwYQARABCAAACqADibcQNjMnBhAAAAFlhqdW1iAAAAR2p1bWRjMm1hABEAEIAAAKoAOJtxA3VybjpjMnBhOjJmOTVlNjljLTc4YmMtNDI5OS05N2IxLWJkYTU0ODE5OWMxYQAAAAOTanVtYgAAAClqdW1kYzJhcwARABCAAACqADibcQNjMnBhLmFzc2VydGlvbnMAAAAAuGp1bWIAAABEanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5pbmdyZWRpZW50LnYzAAAAABhjMnNoKENVxYdzpbuSlGAqFMjVpAAAAGxjYm9yo2lkYzpmb3JtYXRpaW1hZ2UvcG5namluc3RhbmNlSUR4LHhtcDppaWQ6M2E5MjgxOGMtOWQxMS00MGUyLWE1Y2EtMDk4NDkzMzIyOGZjbHJlbGF0aW9uc2hpcGhwYXJlbnRPZgAAAeJqdW1iAAAAQWp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuYWN0aW9ucy52MgAAAAAYYzJzaOvrvt0WiTUkaxbCFoa1rnQAAAGZY2JvcqJnYWN0aW9uc4KiZmFjdGlvbmtjMnBhLm9wZW5lZGpwYXJhbWV0ZXJzoWtpbmdyZWRpZW50c4GiY3VybHgtc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5pbmdyZWRpZW50LnYzZGhhc2hYIKcKypcRuIANmFJNOV2SH8B3yEPGJKe41GtHA9d8yeCWpGZhY3Rpb254HWNvbS5hbnRocm9waWMuY2xhdWRlLnByb3ZpZGVkanBhcmFtZXRlcnOheB9jb20uYW50aHJvcGljLm9yaWdpbi1jb25maWRlbmNlZ3Vua25vd25rZGVzY3JpcHRpb254ZkNsYXVkZSBwcm92aWRlZCB0aGlzIGZpbGUgYXQgdGhlIHJlcXVlc3Qgb2YgYSB1c2VyIGFuZCBtYXkgaGF2ZSBjcmVhdGVkIG9yIG1vZGlmaWVkIHRoZSBmaWxlIGNvbnRlbnRzLm1zb2Z0d2FyZUFnZW50oWRuYW1lZkNsYXVkZXJhbGxBY3Rpb25zSW5jbHVkZWT1AAAAyGp1bWIAAABAanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5oYXNoLmRhdGEAAAAAGGMyc2j/Ar3NSPvRLSt/xAXlAmTHAAAAgGNib3KlY2FsZ2ZzaGEyNTZjcGFkTQAAAAAAAAAAAAAAAABkaGFzaFggqT8c9Apq2HCnoWcwwh+mPIO4Vi/4ankapKgLMP9+f59kbmFtZW5qdW1iZiBtYW5pZmVzdGpleGNsdXNpb25zgaJlc3RhcnQYIWZsZW5ndGgZFooAAAI+anVtYgAAACdqdW1kYzJjbAARABCAAACqADibcQNjMnBhLmNsYWltLnYyAAAAAg9jYm9ypWNhbGdmc2hhMjU2aXNpZ25hdHVyZXhNc2VsZiNqdW1iZj0vYzJwYS91cm46YzJwYToyZjk1ZTY5Yy03OGJjLTQyOTktOTdiMS1iZGE1NDgxOTljMWEvYzJwYS5zaWduYXR1cmVqaW5zdGFuY2VJRHgseG1wOmlpZDo2NDA5MzFhMC02ZWMwLTQ2ZmItOWJkYy1iNmRmYWFiODk0NTZyY3JlYXRlZF9hc3NlcnRpb25zg6JjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggpwrKlxG4gA2YUk05XZIfwHfIQ8Ykp7jUa0cD13zJ4JaiY3VybHgqc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5hY3Rpb25zLnYyZGhhc2hYIHc9xg/XoSOVkSIFkZnwbHstsRs8mllYkQ+c97BVA3d/omN1cmx4KXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaGFzaC5kYXRhZGhhc2hYIHrIoC2urt/X57bnvXJrSg5gcqVHwzONGZRHYwHWREGkdGNsYWltX2dlbmVyYXRvcl9pbmZvo2RuYW1lb0FudGhyb3BpYyBGaWxlc2d2ZXJzaW9uZTEuMC4wa3NwZWNWZXJzaW9uZTIuNC4wAAAQOGp1bWIAAAAoanVtZGMyY3MAEQAQgAAAqgA4m3EDYzJwYS5zaWduYXR1cmUAAAAQCGNib3LShFkCEqIBJhghWQIKMIICBjCCAY2gAwIBAgIUQOWgCu7COdC+uIP6BkIFPWdVEwAwCgYIKoZIzj0EAwMwSTEXMBUGA1UEChMOQW50aHJvcGljLCBQQkMxLjAsBgNVBAMTJUFudGhyb3BpYyBDb250ZW50IENyZWRlbnRpYWxzIFJvb3QgQ0EwHhcNMjYwODA3MTg0MzU2WhcNMjgwODA2MTk0MzU2WjBEMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEpMCcGA1UEAxMgQW50aHJvcGljIENsYXVkZSBDb250ZW50IFNpZ25pbmcwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAASYegpry1AYBRTVNL1CpTlbROnY3dey+UrsF9C3phYrATN3ZHf93Mo8RQN0KOUuOn19P4oWNFWe5n2/She9N7eTo1gwVjAOBgNVHQ8BAf8EBAMCB4AwFQYDVR0lBA4wDAYKKwYBBAGD6F4CATAMBgNVHRMBAf8EAjAAMB8GA1UdIwQYMBaAFM5R4gSBTmRbI/jjxM+aPpzB11zCMAoGCCqGSM49BAMDA2cAMGQCMDFzHRSeAXrSy1WOzkbhPZ6Km2wGTmZ/2gK18k8BQGXyqz88Rdrz6CTX9flAnYNVxgIwcF9c3fVhqmJKpi+UhasNUMko69cyX6STPfta3Q8EjyzDjzoyrol46FP6VFHhvUcJoWNwYWRZDZ4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2WEBuMkWN8wV97xI+FhDYjAKlihge/4jW/5rSTFwk7oPrlG+KrDgk9deBj+xban73kAm/jSroELmHFIWoagw6PzOBxr4pJgAAAMJJREFUeNrtltEJgDAMRJ2ja3Sn7tQ5XMOdKlQF0aS5hIYgGLif2uaeJjQuyx+fjpxbV5T5mlJXDEQ4QHgJfoBQgMv4qTBjd4ibQSmF1XwQwFSEmWVOwUhrdgjCfNsO3ZOjazoI5q2sAHoIpuaWErANygKdD7KDVACuGkWttXnLfsO5fg2nuos9IXW+p14AsSUQGhJpWEsOfPQijWvJgdyGo+RT9pgPzd5Hjl/w5wQphTyYqKGiGFaaM/gcsNya6JkzduWhGn0esb/lAAAAAElFTkSuQmCC";
 
   // src/ui.ts
   var $ = (id) => document.getElementById(id);
@@ -507,6 +693,39 @@
       paths.set(s, p = { curve, table: arcTable(curve) });
     }
     return p;
+  }
+  var variants = /* @__PURE__ */ new WeakMap();
+  function variantOf(s, type) {
+    let all = variants.get(s);
+    if (!all) variants.set(s, all = /* @__PURE__ */ new Map());
+    let curve = all.get(type);
+    if (!curve) all.set(type, curve = segments({ ...s, type }));
+    return curve;
+  }
+  var TYPE_LABELS = { catmullrom: "Catmull-Rom", bezier: "Bézier", bspline: "B-Spline", natural: "Natürlich" };
+  function stroke(g, curve) {
+    g.beginPath();
+    curve.forEach(([a, b, d, e], i) => {
+      if (i === 0) g.moveTo(a.x, a.y);
+      g.bezierCurveTo(b.x, b.y, d.x, d.y, e.x, e.y);
+    });
+    g.stroke();
+  }
+  function drawOverlay(g, s, color, height) {
+    g.lineWidth = 1.5;
+    SPLINE_TYPES.forEach((type, i) => {
+      g.strokeStyle = g.fillStyle = color(`--t-${type}`);
+      if (type !== s.type) {
+        g.setLineDash([7, 6]);
+        g.lineDashOffset = i * 3;
+        stroke(g, variantOf(s, type));
+        g.setLineDash([]);
+      }
+      const y = height - 10 - (SPLINE_TYPES.length - 1 - i) * 15;
+      g.fillRect(8, y - 5, 16, 3);
+      g.font = `${type === s.type ? "bold " : ""}11px system-ui, sans-serif`;
+      g.fillText(TYPE_LABELS[type], 30, y);
+    });
   }
   var say = (text) => {
     $("status").textContent = text;
@@ -532,14 +751,20 @@
       const on = s.name === doc.active;
       const { curve } = pathOf(s);
       g.globalAlpha = on ? 1 : 0.45;
-      g.strokeStyle = color("--curve");
-      g.lineWidth = 2;
-      g.beginPath();
-      curve.forEach(([a, b, d, e], i) => {
-        if (i === 0) g.moveTo(a.x, a.y);
-        g.bezierCurveTo(b.x, b.y, d.x, d.y, e.x, e.y);
-      });
-      g.stroke();
+      if (on && w.overlay && s.points.length > 1) drawOverlay(g, s, color, height);
+      if (on && s.type === "bspline" && s.points.length > 1) {
+        g.strokeStyle = color("--line");
+        g.lineWidth = 1;
+        g.setLineDash([3, 4]);
+        g.beginPath();
+        for (const p of s.points) g.lineTo(p.x, p.y);
+        if (s.closed) g.closePath();
+        g.stroke();
+        g.setLineDash([]);
+      }
+      g.strokeStyle = color(on && w.overlay ? `--t-${s.type}` : "--curve");
+      g.lineWidth = on && w.overlay ? 3 : 2;
+      stroke(g, curve);
       if (!on) continue;
       s.points.forEach((p, i) => {
         if (s.type === "bezier" && s.points.length > 1) {
@@ -614,6 +839,10 @@
     $("cClosed").checked = !!s?.closed;
     $("cClosed").disabled = !s;
     select.disabled = !s;
+    const type = $("sActiveType");
+    type.disabled = !s;
+    if (s) type.value = TYPE_NAMES[s.type];
+    $("cOverlay").checked = !!active?.overlay;
     $("bDelete").disabled = !s?.points.some((p) => p.id === active?.selected);
     $("bUndo").disabled = !active?.history.canUndo;
     $("bRedo").disabled = !active?.history.canRedo;
@@ -626,7 +855,7 @@
   function refresh() {
     for (const w of wins) {
       const s = activeOf(shown(w));
-      w.title.textContent = `Fenster ${w.no}` + (s ? ` · ${s.name} (${s.points.length})` : "");
+      w.title.textContent = `Fenster ${w.no}` + (w.name ? ` · ${w.name}` : "") + (s ? ` · ${s.name} (${s.points.length})` : "");
       w.el.classList.toggle("active", w === active);
       draw(w);
     }
@@ -701,7 +930,7 @@
     w.drag = null;
     refresh();
   }
-  function openWindow() {
+  function openWindow(doc = emptyDoc(), name = null) {
     const no = ++counter;
     const el = document.createElement("section");
     el.className = "win";
@@ -710,7 +939,7 @@
     el.innerHTML = `<div class="wh"><b></b><button type="button" title="Fenster schließen">×</button></div><canvas></canvas>`;
     const head = el.querySelector(".wh");
     const close = head.querySelector("button");
-    const w = { no, el, canvas: el.querySelector("canvas"), title: head.querySelector("b"), history: new History(), selected: null, drag: null, ships: [], speed: DEFAULT_SPEED };
+    const w = { no, el, canvas: el.querySelector("canvas"), title: head.querySelector("b"), history: new History(doc), selected: null, drag: null, ships: [], speed: DEFAULT_SPEED, name, saved: doc, overlay: false };
     wins.push(w);
     desk.append(el);
     el.addEventListener("pointerdown", () => focus(w));
@@ -728,7 +957,7 @@
     });
     let armed = 0;
     close.addEventListener("click", () => {
-      if (w.history.doc.splines.length && !armed) {
+      if (w.history.doc.splines.length && w.history.doc !== w.saved && !armed) {
         close.textContent = "Verwerfen?";
         armed = window.setTimeout(() => {
           close.textContent = "×";
@@ -768,9 +997,102 @@
     while (log.childElementCount > 300) log.firstElementChild.remove();
     log.scrollTop = log.scrollHeight;
   }
+  function report(text, ok = true) {
+    say(text);
+    print(text, ok ? "" : "err");
+  }
+  var downloads = null;
+  async function save(w) {
+    const doc = w.history.doc;
+    const base = (w.name ?? `Fenster${w.no}`).replace(/[^\p{L}\p{N} ._-]/gu, "_");
+    const filename = base + FILE_SUFFIX;
+    try {
+      const data = new Blob([toJson({ doc, speed: w.speed })], { type: "application/json" });
+      if (downloads) await downloads.save({ filename, data });
+      else if (!window.claude) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(data);
+        a.download = filename;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1e3);
+      } else throw new Error("Saving is not available in this view.");
+      w.saved = doc;
+      w.name = base;
+      report(`${filename} saved.`);
+    } catch (e) {
+      report(`${filename} was not saved. ${e instanceof Error ? e.message : e?.message ?? ""}`, false);
+    }
+    refresh();
+  }
+  function onPick(id, handler) {
+    const input = $(id);
+    input.addEventListener("change", async () => {
+      for (const file of Array.from(input.files ?? [])) {
+        try {
+          if (file.size > 5e6) throw new Error("The file is too large.");
+          handler(file.name, await file.text());
+        } catch (e) {
+          report(`${file.name}: ${e instanceof Error ? e.message : String(e)}`, false);
+        }
+      }
+      input.value = "";
+      refresh();
+    });
+  }
+  function openContent(name, text) {
+    const { doc, speed } = fromJson(text);
+    const w = openWindow(doc, name.replace(/(\.splines)?\.json$/i, ""));
+    w.speed = speed;
+    report(`${name} opened.`);
+  }
+  function runFile(name, text) {
+    print(`// ${name}`, "cmd");
+    const result = runScript2(text);
+    say(result ? `${name} finished.` : `${name} stopped with an error.`);
+  }
+  function runScript2(text) {
+    const run2 = runScript(app, text);
+    for (const step of run2.steps) {
+      print(`> ${step.command}`, "cmd");
+      if (step.text) print(step.text, step.ok ? "" : "err");
+      if (!step.ok) print(`Stopped at line ${step.line}.`, "err");
+    }
+    refresh();
+    return run2.ok;
+  }
+  function applyModern(on) {
+    document.documentElement.classList.toggle("modern", on);
+    $("cModern").checked = on;
+    refresh();
+  }
   var app = {
     history: () => (active ?? openWindow()).history,
     newWindow: () => `Fenster ${openWindow().no} opened.`,
+    save: () => {
+      const w = active ?? openWindow();
+      void save(w);
+      return "";
+    },
+    openFile: () => {
+      $("fileOpen").click();
+      return "";
+    },
+    openScript: () => {
+      $("fileScript").click();
+      return "";
+    },
+    setOverlay: (on) => {
+      (active ?? openWindow()).overlay = on;
+      return `Comparison ${on ? "on" : "off"}.`;
+    },
+    setModern: (on) => {
+      applyModern(on);
+      try {
+        localStorage.setItem("splines.modern", on ? "1" : "0");
+      } catch {
+      }
+      return `Modern look ${on ? "on" : "off"}.`;
+    },
     selectWindow: (n) => {
       const w = wins.find((x) => x.no === n);
       if (!w) throw new Error(`No window ${n}. Open: ${wins.map((x) => x.no).join(", ") || "none"}`);
@@ -842,13 +1164,7 @@
     const text = e.clipboardData?.getData("text") ?? "";
     if (!/\n/.test(text.trim())) return;
     e.preventDefault();
-    const all = text.split(/\r?\n/);
-    for (let i = 0; i < all.length; i++) {
-      if (!submit(all[i])) {
-        print(`Stopped at line ${i + 1}.`, "err");
-        break;
-      }
-    }
+    runScript2(text);
   });
   $("bFly").addEventListener("click", () => run(active?.ships.some((x) => x.flying) ? "Ship.Stop" : "Ship.Fly"));
   $("iSpeed").addEventListener("change", () => {
@@ -861,6 +1177,14 @@
     if (select.value) run(`Spline.Sample ${select.value}`);
     select.value = "";
   });
+  $("sActiveType").addEventListener("change", () => run(`Spline.SetType ${$("sActiveType").value}`));
+  $("cOverlay").addEventListener("change", () => run(`Window.Overlay ${$("cOverlay").checked ? "On" : "Off"}`));
+  $("cModern").addEventListener("change", () => run(`Application.ModernLook ${$("cModern").checked ? "On" : "Off"}`));
+  $("bOpen").addEventListener("click", () => run("File.Open"));
+  $("bSave").addEventListener("click", () => run("File.Save"));
+  $("bScript").addEventListener("click", () => run("Script.Run"));
+  onPick("fileOpen", openContent);
+  onPick("fileScript", runFile);
   $("bWindow").addEventListener("click", () => run("Window.New"));
   $("bSpline").addEventListener("click", () => {
     const doc = app.history().doc;
@@ -876,12 +1200,20 @@
   $("bDelete").addEventListener("click", deleteSelected);
   $("bUndo").addEventListener("click", () => run("Edit.Undo"));
   $("bRedo").addEventListener("click", () => run("Edit.Redo"));
-  $("bConsole").addEventListener("click", () => {
+  function toggleConsole() {
     const panel = $("console");
     panel.hidden = !panel.hidden;
     if (!panel.hidden) cmd.focus();
-  });
+  }
+  $("bConsole").addEventListener("click", toggleConsole);
   document.addEventListener("keydown", (e) => {
+    const mod = e.metaKey || e.ctrlKey;
+    const key = e.key.toLowerCase();
+    if (mod && !e.shiftKey && (key === "s" || key === "o")) {
+      e.preventDefault();
+      run(key === "s" ? "File.Save" : "File.Open");
+      return;
+    }
     if (e.target.matches("input[type=text], input[type=number], select")) return;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
       e.preventDefault();
@@ -892,8 +1224,68 @@
     }
   });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", refresh);
+  try {
+    applyModern(localStorage.getItem("splines.modern") === "1");
+  } catch {
+  }
   openWindow();
   print("Welcome to Splines. Click into the window to set points, or try Application.Help");
+  function icon() {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 256;
+    const g = cv.getContext("2d");
+    g.fillStyle = "#1c2a4a";
+    g.beginPath();
+    g.roundRect(8, 8, 240, 240, 52);
+    g.fill();
+    g.strokeStyle = "#6f9dff";
+    g.lineWidth = 10;
+    g.lineCap = "round";
+    g.beginPath();
+    g.moveTo(36, 204);
+    g.bezierCurveTo(90, 90, 150, 250, 220, 170);
+    g.stroke();
+    g.imageSmoothingEnabled = false;
+    g.shadowColor = "#fff";
+    g.shadowBlur = 8;
+    g.drawImage(saucer, 56, 40, 144, 144);
+    return cv.toDataURL("image/png");
+  }
+  (async () => {
+    const claude = window.claude;
+    if (!claude?.use) return;
+    downloads = await claude.use("downloads");
+    const desktop = await claude.use("desktop");
+    if (!desktop?.Menu) return;
+    await saucer.decode().catch(() => {
+    });
+    desktop.app?.dock.setIcon(icon()).catch(() => {
+    });
+    const item = (label, line, accelerator) => ({ label, accelerator, click: () => run(line) });
+    desktop.Menu.setApplicationMenu([
+      { label: "Datei", submenu: [
+        item("Neues Fenster", "Window.New", "CmdOrCtrl+N"),
+        item("Öffnen … (⌘O)", "File.Open"),
+        item("Speichern (⌘S)", "File.Save"),
+        { type: "separator" },
+        item("Skript ausführen …", "Script.Run")
+      ] },
+      { role: "editMenu" },
+      { label: "Spline", submenu: [
+        item("Rückgängig (⌘Z)", "Edit.Undo"),
+        item("Wiederholen (Umschalt+⌘Z)", "Edit.Redo"),
+        { type: "separator" },
+        item("Fliegen", "Ship.Fly"),
+        item("Stopp", "Ship.Stop")
+      ] },
+      { label: "Ansicht", submenu: [
+        { label: "Konsole ein/aus", accelerator: "CmdOrCtrl+Shift+R", click: toggleConsole },
+        { label: "Vergleich ein/aus", click: () => run(`Window.Overlay ${active?.overlay ? "Off" : "On"}`) },
+        { label: "Modern look ein/aus", click: () => run(`Application.ModernLook ${$("cModern").checked ? "Off" : "On"}`) }
+      ] }
+    ]).catch(() => {
+    });
+  })();
 })();
 </script>
 </body>

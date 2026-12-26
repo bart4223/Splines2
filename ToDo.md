@@ -1,6 +1,6 @@
 # Splines – ToDo
 
-Status as of 2026-12-26: Phase 1 done, Phase 2 delivered, waiting for test
+Status as of 2026-12-26: Phases 1 and 2 done, Phase 3 delivered, waiting for test
 
 ## Milestones
 
@@ -8,8 +8,8 @@ Status as of 2026-12-26: Phase 1 done, Phase 2 delivered, waiting for test
 |---|---|---|---|
 | M0 Plan | The plan is approved | 0 | ✅ Done |
 | M1 Draw | Mouse and commands produce the same curve | 1 | ✅ Done |
-| M2 Fly | The ship keeps its speed, even in tight curves | 2 | 🟡 In test |
-| M3 Mac app | Paths can be saved, loaded and flown in the installed app | 3 | ⬜ Open |
+| M2 Fly | The ship keeps its speed, even in tight curves | 2 | ✅ Done |
+| M3 Mac app | Paths can be saved, loaded and flown in the installed app | 3 | 🟡 In test |
 | M4 Extras | Selected extras work | 4 | ⬜ Optional |
 | M5 Wiki | One GIF per phase | 5 | ⬜ Open |
 
@@ -31,7 +31,7 @@ Status as of 2026-12-26: Phase 1 done, Phase 2 delivered, waiting for test
 - [x] Dark mode following the system setting
 - [x] Tested by Bart4223
 
-## Phase 2 – Flying 🟡
+## Phase 2 – Flying ✅
 
 - [x] Arc length table with accuracy tests
 - [x] Saucer sprite from Asteroids (`id_1.png`)
@@ -39,16 +39,18 @@ Status as of 2026-12-26: Phase 1 done, Phase 2 delivered, waiting for test
 - [x] One ship per window, model prepared for several
 - [x] `Ship.SetSpeed`, `Ship.Fly`, `Ship.Stop`, `Spline.Length`
 - [x] Sample paths: circle, figure eight, slalom (`Spline.Sample`)
+- [x] Tested by Bart4223
+
+## Phase 3 – Curve types, files and Mac app 🟡
+
+- [x] B-spline and natural cubic spline, `Spline.SetType`
+- [x] Overlay curve types (checkbox "Vergleich", `Window.Overlay`)
+- [x] Script runner with `//` comments, sample `samples/Orbit.txt`
+- [x] Own JSON format (`*.splines.json`), save as download, open in a new window
+- [x] Optional modern look (checkbox, remembered)
+- [x] Menu and Dock icon for the Mac app
+- [ ] Install as Mac app and verify (Bart4223)
 - [ ] Tested by Bart4223
-
-## Phase 3 – Curve types, files and Mac app ⬜
-
-- [ ] B-spline and natural cubic spline
-- [ ] Overlay curve types
-- [ ] Script runner with `//` comments
-- [ ] Own JSON format (`*.splines.json`), save as download
-- [ ] Optional modern look
-- [ ] Install as Mac app and verify
 
 ## Phase 4 – Optional ⬜
 

@@ -5,7 +5,8 @@ import * as d from "../src/core/index.ts";
 function fakeApp() {
   const history = new d.History();
   const app: d.App = { history: () => history, newWindow: () => "new", selectWindow: (n) => `window ${n}`, clearLog: () => {}, fly: () => "fly", stop: () => "stop",
-    setSpeed: (n) => `speed ${d.checkSpeed(n)}` };
+    setSpeed: (n) => `speed ${d.checkSpeed(n)}`, save: () => "save", openFile: () => "open", openScript: () => "script",
+    setOverlay: (on) => `overlay ${on}`, setModern: (on) => `modern ${on}` };
   return { app, history };
 }
 

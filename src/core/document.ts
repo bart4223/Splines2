@@ -145,3 +145,7 @@ export function addSample(doc: Doc, name: string, type: SplineType, points: read
   for (const p of points) next = addPoint(next, p.x, p.y);
   return setClosed(next, closed);
 }
+
+export function setType(doc: Doc, type: SplineType): Doc {
+  return change(doc, (s) => (s.type === type ? s : { ...s, type }));
+}

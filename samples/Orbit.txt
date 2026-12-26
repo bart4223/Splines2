@@ -1,0 +1,14 @@
+// Orbit: an ellipse as a natural spline, with the ship on it.
+Spline.New Orbit Natural
+Spline.AddPoint 470 170
+Spline.AddPoint 411 241
+Spline.AddPoint 270 270
+Spline.AddPoint 129 241
+Spline.AddPoint 70 170
+Spline.AddPoint 129 99
+Spline.AddPoint 270 70
+Spline.AddPoint 411 99
+Spline.Close
+Spline.Length
+Ship.SetSpeed 220
+Ship.Fly

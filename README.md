@@ -2,7 +2,7 @@
 
 Splines is a spline lab: draw curves, calculate them and let a small spaceship fly along them. It is a new design in TypeScript, built as an installable artifact app like Grids.
 
-Status: Phase 2 (flying) is ready for testing. Open `dist/Splines.html` in a browser. See [ToDo.md](ToDo.md).
+Status: Phase 3 (curve types, files, Mac app) is ready for testing. Open `dist/Splines.html` in a browser. See [ToDo.md](ToDo.md).
 
 ## Starting point
 
@@ -22,10 +22,11 @@ The ship graphic is `id_1.png` (32 × 32 pixels) from [Asteroids](https://github
 
 ## Features
 
-Drawing, windows and console work since Phase 1, length and flight since Phase 2.
+Drawing, windows and console work since Phase 1, length and flight since Phase 2, further curve types, files and scripts since Phase 3.
 
 - **Draw:** add, move and delete control points; the curve follows immediately. Open and closed paths.
-- **Calculate:** position, tangent and length. Catmull-Rom and Bézier first, then B-spline and natural cubic spline.
+- **Calculate:** position, tangent and length. Catmull-Rom, Bézier, B-spline and natural cubic spline, also side by side in one window.
+- **Keep:** save and open `*.splines.json`, run command scripts.
 - **Fly:** the saucer from Asteroids keeps a constant speed and rotates with the path, cannon side first.
 - **Windows:** several windows, as in Grids and Clocks.
 - **Console:** a simple input line with history, following the pattern from Clocks.
@@ -80,9 +81,32 @@ The commands follow the notation of Grids. A script is a text file with the same
 | `Spline.Sample Eight` | add a sample path: Circle, Eight or Slalom | 2 |
 | `Ship.SetSpeed 150` | set the speed | 2 |
 | `Ship.Fly`, `Ship.Stop` | start or stop the flight | 2 |
-| `Spline.SetType BSpline` | change the curve type | 3 |
+| `Spline.SetType BSpline` | change the curve type: CatmullRom, Bezier, BSpline, Natural | 3 |
+| `Window.Overlay On` | show the active points with all curve types | 3 |
+| `File.Save`, `File.Open` | save the window, open a file in a new window | 3 |
+| `Script.Run` | pick a script file and run it | 3 |
+| `Application.ModernLook On` | switch the modern look | 3 |
 
 Tab or the right arrow takes the grey proposal, arrow up and down walk through the history. Several pasted lines run one after the other.
+
+A script is checked completely before the first command runs, so a typing error changes nothing. At run time it stops at the first failing line and names it. See `samples/Orbit.txt`.
+
+## Curve types
+
+| Type | Through the points | Note |
+| --- | --- | --- |
+| Catmull-Rom | yes | a point changes only its neighbourhood |
+| Bézier | yes | handles; without own handles it equals Catmull-Rom |
+| B-spline | no, except both ends of an open path | very smooth, local |
+| Natural cubic | yes | equal curvature at every joint, a point changes the whole path |
+
+## File format
+
+`*.splines.json` holds the splines of one window with name, type, open or closed, points and handles, plus the active spline and the speed of the ship. Files are checked when opened.
+
+## Mac app
+
+Open the artifact in the Claude desktop app and choose "Install as app" in its menu. The app has its own icon and the menus Datei, Spline and Ansicht. After an update quit it with Cmd+Q and start it again.
 
 ## Controls
 
@@ -92,6 +116,7 @@ Tab or the right arrow takes the grey proposal, arrow up and down walk through t
 | Move a point or Bézier handle | drag |
 | Delete the selected point | Delete or Backspace |
 | Undo / redo | Cmd+Z / Shift+Cmd+Z (Ctrl works too) |
+| Save / open | Cmd+S / Cmd+O |
 | Start / stop the ship | button "Fliegen" / "Stopp" |
 | Speed | field "Tempo", 1 to 2000 pixels per second |
 
@@ -115,14 +140,14 @@ Standards from earlier rebuilds:
 
 ## File access on the Mac
 
-As in Grids: a file picker to open and a download to save. This needs no full file access; every save creates a new file.
+A file picker to open and a download to save. This needs no full file access; every save creates a new file.
 
 ## Risks
 
 - **Constant speed:** the arc length is approximated numerically and recalculated while dragging. Tests check the accuracy.
 - **Cusps:** where the tangent becomes zero, the ship keeps its last direction.
 - **Changing the type:** a B-spline does not pass through the control points and Bézier needs handles, so the path changes its shape.
-- **Installed app:** saving by download is tested at the start of Phase 3.
+- **Installed app:** menu, icon and saving can only be verified in the installed app.
 
 ## Build
 
@@ -145,6 +170,8 @@ The user interface is in German.
 | `src/core/arclength.ts` | arc length table, pose at a distance |
 | `src/core/ship.ts`, `samples.ts` | flight state and sample paths |
 | `src/core/document.ts` | domain model, changes and undo history |
+| `src/core/script.ts`, `files.ts` | script runner and file format |
+| `samples/` | sample script |
 | `src/core/commands.ts` | command table, execution, help and proposals |
 | `src/ui.ts`, `src/page.html` | user interface |
 | `src/assets/saucer.png` | ship sprite from Asteroids |

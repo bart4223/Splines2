@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Splines</title>
-<meta name="claude:search" content="Splines draws Catmull-Rom and Bézier curves with the mouse or with console commands, in several movable windows with undo and redo. A small saucer flies along the paths at constant speed.">
+<meta name="claude:search" content="Splines draws Catmull-Rom and Bézier curves with the mouse or with console commands, in several movable windows with undo and redo. Also B-spline and natural spline, a comparison of the types, scripts and saving as JSON. A small saucer flies along the paths at constant speed.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": []}</script>
 <style>
-  :root { color-scheme: light dark; --bg:#e6e6e6; --bar:#7d7d7d; --panel:#f4f4f4; --head:#8a8a8a; --ink:#222; --line:#888; --curve:#1457c8; --point:#c0392b; --handle:#2e8b57; --halo:transparent; }
+  :root { color-scheme: light dark; --bg:#e6e6e6; --bar:#7d7d7d; --panel:#f4f4f4; --head:#8a8a8a; --ink:#222; --line:#888; --curve:#1457c8; --point:#c0392b; --handle:#2e8b57; --halo:transparent; --t-catmullrom:#1457c8; --t-bezier:#d2691e; --t-bspline:#1e8449; --t-natural:#8e44ad; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#1c1c1e; --bar:#3a3a3d; --panel:#242427; --head:#46464a; --ink:#e2e2e6; --line:#55555a; --curve:#6f9dff; --point:#ff7b6b; --handle:#6fcf88; --halo:rgba(255,255,255,.9); }
+    :root { --bg:#1c1c1e; --bar:#3a3a3d; --panel:#242427; --head:#46464a; --ink:#e2e2e6; --line:#55555a; --curve:#6f9dff; --point:#ff7b6b; --handle:#6fcf88; --halo:rgba(255,255,255,.9); --t-catmullrom:#6f9dff; --t-bezier:#ffaa5c; --t-bspline:#6fcf88; --t-natural:#c79bf2; }
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
   body { display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 14px system-ui, sans-serif; overflow: hidden; }
-  button, select { font: inherit; padding: 3px 10px; }
+  button, select { font: inherit; padding: 3px 8px; }
   button:disabled { opacity: .45; }
-  header { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 9px 14px; background: var(--bar); color: #fff; }
+  header { display: flex; flex-wrap: wrap; gap: 7px 9px; align-items: center; padding: 9px 14px; background: var(--bar); color: #fff; }
   header h1 { margin: 0 8px 0 0; font-size: 19px; }
   header input[type=number] { width: 72px; font: inherit; }
   header label { display: flex; gap: 6px; align-items: center; }
@@ -38,15 +38,34 @@
   .ghost { position: absolute; inset: 0; padding: 4px 6px; border: 1px solid transparent; white-space: pre; overflow: hidden; pointer-events: none; color: #7d7d7d; }
   .ghost span { visibility: hidden; }
   #cmd { position: relative; width: 100%; background: transparent; color: #fff; border: 1px solid #666; padding: 4px 6px; font: inherit; }
+  /* Modern look: same colour variables, quieter bars and rounded shapes. */
+  :root.modern { --bg:#eef0f4; --bar:#ffffff; --panel:#ffffff; --head:#f6f7f9; --ink:#1d1d1f; --line:#d8dbe2; --curve:#0a66d8; }
+  @media (prefers-color-scheme: dark) {
+    :root.modern { --bg:#111216; --bar:#1b1d23; --panel:#1b1d23; --head:#23262d; --ink:#e8e9ed; --line:#343741; --curve:#5e9bff; }
+  }
+  .modern header { color: var(--ink); border-bottom: 1px solid var(--line); }
+  .modern button, .modern select, .modern input[type=number] { color: var(--ink); background: var(--head); border: 1px solid var(--line); border-radius: 8px; padding: 4px 11px; }
+  .modern button:hover:enabled { border-color: var(--curve); }
+  .modern input[type=checkbox] { accent-color: var(--curve); }
+  .modern .win { border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+  .modern .win.active { outline: 1px solid var(--curve); }
+  .modern .wh { color: var(--ink); border-bottom: 1px solid var(--line); padding-top: 6px; padding-bottom: 6px; }
 </style>
 </head>
 <body>
 <header>
   <h1>Splines</h1>
   <button id="bWindow" type="button">Neues Fenster</button>
-  <label>Typ <select id="sType"><option value="CatmullRom">Catmull-Rom</option><option value="Bezier">Bézier</option></select></label>
+  <button id="bOpen" type="button" title="Cmd+O">Öffnen …</button>
+  <button id="bSave" type="button" title="Cmd+S">Speichern</button>
+  <button id="bScript" type="button">Skript …</button>
+  <input id="fileOpen" type="file" accept=".json" multiple hidden>
+  <input id="fileScript" type="file" accept=".txt" hidden>
+  <label>Neu als <select id="sType"><option value="CatmullRom">Catmull-Rom</option><option value="Bezier">Bézier</option><option value="BSpline">B-Spline</option><option value="Natural">Natürlich</option></select></label>
   <button id="bSpline" type="button">Neuer Spline</button>
   <label>Aktiv <select id="sSpline"></select></label>
+  <label>Typ <select id="sActiveType"><option value="CatmullRom">Catmull-Rom</option><option value="Bezier">Bézier</option><option value="BSpline">B-Spline</option><option value="Natural">Natürlich</option></select></label>
+  <label><input id="cOverlay" type="checkbox"> Vergleich</label>
   <label><input id="cClosed" type="checkbox"> geschlossen</label>
   <button id="bDelete" type="button">Punkt löschen</button>
   <button id="bUndo" type="button" title="Cmd+Z">Rückgängig</button>
@@ -55,6 +74,7 @@
   <button id="bFly" type="button">Fliegen</button>
   <label>Tempo <input id="iSpeed" type="number" min="1" max="2000" step="10" value="150"> px/s</label>
   <button id="bConsole" type="button">Konsole</button>
+  <label><input id="cModern" type="checkbox"> Modern look</label>
 </header>
 <main id="desk"></main>
 <div id="status" role="status"></div>

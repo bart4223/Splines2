@@ -1,7 +1,10 @@
-// Both curve types are turned into cubic Bézier segments, so drawing and calculating is the same for all.
+// All curve types are turned into cubic Bézier segments, so drawing and calculating is the same for all.
 
 export type Vec = { x: number; y: number };
-export type SplineType = "catmullrom" | "bezier";
+export type SplineType = "catmullrom" | "bezier" | "bspline" | "natural";
+export const SPLINE_TYPES: readonly SplineType[] = ["catmullrom", "bezier", "bspline", "natural"];
+/** Spelling used in commands and in the interface. */
+export const TYPE_NAMES: Record<SplineType, string> = { catmullrom: "CatmullRom", bezier: "Bezier", bspline: "BSpline", natural: "Natural" };
 /** A control point. The handle (offset of the outgoing control point) is only used by Bézier splines. */
 export type ControlPoint = { id: number; x: number; y: number; handle?: Vec };
 export type Shape = { type: SplineType; closed: boolean; points: readonly ControlPoint[] };
@@ -22,17 +25,64 @@ export function handleOf(shape: Shape, i: number): Vec {
   return own ?? autoHandle(shape, i);
 }
 
+/**
+ * Uniform cubic B-spline: it runs near the control points, not through them. An open path gets a mirrored
+ * point before the first and after the last one, so it starts and ends exactly on them.
+ */
+function bsplineSegments(shape: Shape): Cubic[] {
+  const pts = shape.points;
+  const n = pts.length;
+  const mirror = (a: Vec, b: Vec): Vec => ({ x: 2 * a.x - b.x, y: 2 * a.y - b.y });
+  const at = (k: number): Vec => {
+    if (shape.closed) return pts[(k + n) % n];
+    if (k < 0) return mirror(pts[0], pts[1]);
+    if (k >= n) return mirror(pts[n - 1], pts[n - 2]);
+    return pts[k];
+  };
+  const mix = (a: Vec, wa: number, b: Vec, wb: number, c: Vec, wc: number): Vec =>
+    ({ x: (a.x * wa + b.x * wb + c.x * wc) / 6, y: (a.y * wa + b.y * wb + c.y * wc) / 6 });
+  return Array.from({ length: shape.closed ? n : n - 1 }, (_, i): Cubic => {
+    const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
+    return [mix(p0, 1, p1, 4, p2, 1), mix(p1, 4, p2, 2, p2, 0), mix(p1, 2, p2, 4, p2, 0), mix(p1, 1, p2, 4, p3, 1)];
+  });
+}
+
+/**
+ * The tangents of the natural cubic spline (equal curvature at every joint, none at open ends). The linear
+ * system is diagonally dominant, so simple iteration converges quickly, for open and closed paths alike.
+ */
+export function naturalTangents(shape: Shape): Vec[] {
+  const pts = shape.points;
+  const n = pts.length;
+  const d: Vec[] = pts.map(() => ({ x: 0, y: 0 }));
+  for (let round = 0; round < 60; round++) {
+    for (let i = 0; i < n; i++) {
+      const first = !shape.closed && i === 0;
+      const last = !shape.closed && i === n - 1;
+      const prev = first ? i : (i - 1 + n) % n;
+      const next = last ? i : (i + 1) % n;
+      const solve = (k: "x" | "y") =>
+        (3 * (pts[next][k] - pts[prev][k]) - (first ? 0 : d[prev][k]) - (last ? 0 : d[next][k])) / (first || last ? 2 : 4);
+      d[i] = { x: solve("x"), y: solve("y") };
+    }
+  }
+  return d;
+}
+
 export function segments(shape: Shape): Cubic[] {
   const n = shape.points.length;
   if (n < 2) return [];
+  if (shape.type === "bspline") return bsplineSegments(shape);
+  const tangents = shape.type === "natural" ? naturalTangents(shape) : null;
+  const handle = (i: number): Vec => (tangents ? { x: tangents[i].x / 3, y: tangents[i].y / 3 } : handleOf(shape, i));
   const count = shape.closed ? n : n - 1;
   const out: Cubic[] = [];
   for (let i = 0; i < count; i++) {
     const j = (i + 1) % n;
     const a = shape.points[i];
     const b = shape.points[j];
-    const ha = handleOf(shape, i);
-    const hb = handleOf(shape, j);
+    const ha = handle(i);
+    const hb = handle(j);
     out.push([
       { x: a.x, y: a.y },
       { x: a.x + ha.x, y: a.y + ha.y },
