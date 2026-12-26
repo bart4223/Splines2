@@ -136,3 +136,12 @@ export class History {
     return true;
   }
 }
+
+/** Creates a new spline with the given points; the name gets a number when it is taken. */
+export function addSample(doc: Doc, name: string, type: SplineType, points: readonly Vec[], closed: boolean): Doc {
+  let free = name;
+  for (let i = 2; findSpline(doc, free); i++) free = `${name}${i}`;
+  let next = newSpline(doc, free, type);
+  for (const p of points) next = addPoint(next, p.x, p.y);
+  return setClosed(next, closed);
+}

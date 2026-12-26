@@ -3,6 +3,8 @@
 
 import * as d from "./document.ts";
 import { segments } from "./geometry.ts";
+import { arcTable } from "./arclength.ts";
+import { SAMPLES } from "./samples.ts";
 import type { SplineType } from "./geometry.ts";
 
 /** What the commands need from the application: the current window and the list of windows. */
@@ -11,6 +13,10 @@ export type App = {
   newWindow(): string;
   selectWindow(n: number): string;
   clearLog(): void;
+  /** Starts or resumes the ship on the active spline of the current window. */
+  fly(): string;
+  stop(): string;
+  setSpeed(speed: number): string;
 };
 
 export type Command = {
@@ -47,6 +53,9 @@ export const COMMANDS: readonly Command[] = [
     run: (a) => (a.history().redo() ? "Redone." : "Nothing to redo.") },
   { name: "Edit.Undo", usage: "", help: "Undo the last change.", args: 0,
     run: (a) => (a.history().undo() ? "Undone." : "Nothing to undo.") },
+  { name: "Ship.Fly", usage: "", help: "Start the ship on the active spline.", args: 0, run: (a) => a.fly() },
+  { name: "Ship.SetSpeed", usage: "n", help: "Speed in pixels per second.", args: 1, run: (a, [n]) => a.setSpeed(num(n)) },
+  { name: "Ship.Stop", usage: "", help: "Stop the ship where it is.", args: 0, run: (a) => a.stop() },
   { name: "Spline.AddPoint", usage: "x y", help: "Append a control point.", args: 2,
     run: (a, [x, y]) => edit(a, (doc) => d.addPoint(doc, num(x), num(y)), count) },
   { name: "Spline.Close", usage: "", help: "Close the path.", args: 0,
@@ -55,6 +64,11 @@ export const COMMANDS: readonly Command[] = [
     run: (a) => edit(a, d.deleteSpline, () => "Spline deleted.") },
   { name: "Spline.DeletePoint", usage: "n", help: "Delete point n.", args: 1,
     run: (a, [n]) => edit(a, (doc) => d.deletePoint(doc, num(n)), count) },
+  { name: "Spline.Length", usage: "", help: "Print the length of the active spline.", args: 0,
+    run: (a) => {
+      const s = d.activeSpline(a.history().doc);
+      return `${s.name}: ${arcTable(segments(s)).length.toFixed(1)} px`;
+    } },
   { name: "Spline.List", usage: "", help: "List the splines and their points.", args: 0,
     run: (a) => {
       const doc = a.history().doc;
@@ -75,6 +89,14 @@ export const COMMANDS: readonly Command[] = [
     } },
   { name: "Spline.Open", usage: "", help: "Open the path.", args: 0,
     run: (a) => edit(a, (doc) => d.setClosed(doc, false), (doc) => `${d.activeSpline(doc).name} is open.`) },
+  { name: "Spline.Sample", usage: "name", help: "Add a sample path (Circle, Eight or Slalom).", args: 1,
+    choices: Object.keys(SAMPLES),
+    run: (a, [name]) => {
+      const key = Object.keys(SAMPLES).find((k) => k.toLowerCase() === name.toLowerCase());
+      if (!key) throw new Error(`Sample must be one of: ${Object.keys(SAMPLES).join(", ")}.`);
+      const s = SAMPLES[key];
+      return edit(a, (doc) => d.addSample(doc, key, "catmullrom", s.points, s.closed), (doc) => `${doc.active} created.`);
+    } },
   { name: "Spline.Select", usage: "name", help: "Make another spline the active one.", args: 1,
     run: (a, [name]) => edit(a, (doc) => d.selectSpline(doc, name), (doc) => `${doc.active} is active.`) },
   { name: "Spline.SetHandle", usage: "n dx dy", help: "Set the handle of point n (Bezier only).", args: 3,
@@ -114,8 +136,12 @@ export function propose(line: string): string {
     const hit = COMMANDS.find((c) => c.name.toLowerCase().startsWith(line.toLowerCase()));
     return hit ? line + hit.name.slice(line.length) + (hit.args ? " " : "") : "";
   }
-  const m = /^(\S+\s+\S+\s+)(\S*)$/.exec(line);
+  const m = /^(.*\s)(\S*)$/.exec(line);
   if (!m) return "";
-  const choice = find(m[1].split(/\s+/)[0])?.choices?.find((c) => c.toLowerCase().startsWith(m[2].toLowerCase()));
+  const words = m[1].trim().split(/\s+/);
+  const cmd = find(words[0]);
+  // Only the last argument of a command has choices.
+  if (!cmd || words.length !== cmd.args) return "";
+  const choice = cmd.choices?.find((c) => c.toLowerCase().startsWith(m[2].toLowerCase()));
   return choice ? line + choice.slice(m[2].length) : "";
 }

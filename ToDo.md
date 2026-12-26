@@ -1,14 +1,14 @@
 # Splines – ToDo
 
-Status as of 2026-12-25: Phase 1 delivered, waiting for test
+Status as of 2026-12-26: Phase 1 done, Phase 2 delivered, waiting for test
 
 ## Milestones
 
 | Milestone | Goal | Phase | Status |
 |---|---|---|---|
 | M0 Plan | The plan is approved | 0 | ✅ Done |
-| M1 Draw | Mouse and commands produce the same curve | 1 | 🟡 In test |
-| M2 Fly | The ship keeps its speed, even in tight curves | 2 | ⬜ Open |
+| M1 Draw | Mouse and commands produce the same curve | 1 | ✅ Done |
+| M2 Fly | The ship keeps its speed, even in tight curves | 2 | 🟡 In test |
 | M3 Mac app | Paths can be saved, loaded and flown in the installed app | 3 | ⬜ Open |
 | M4 Extras | Selected extras work | 4 | ⬜ Optional |
 | M5 Wiki | One GIF per phase | 5 | ⬜ Open |
@@ -20,7 +20,7 @@ Status as of 2026-12-25: Phase 1 delivered, waiting for test
 - [x] Plan phases and milestones
 - [x] Approve the plan
 
-## Phase 1 – Drawing 🟡
+## Phase 1 – Drawing ✅
 
 - [x] Project setup and domain core with tests
 - [x] Catmull-Rom and Bézier splines
@@ -29,16 +29,17 @@ Status as of 2026-12-25: Phase 1 delivered, waiting for test
 - [x] Console with basic commands, suggestions and Tab completion
 - [x] Undo and redo
 - [x] Dark mode following the system setting
+- [x] Tested by Bart4223
+
+## Phase 2 – Flying 🟡
+
+- [x] Arc length table with accuracy tests
+- [x] Saucer sprite from Asteroids (`id_1.png`)
+- [x] Rotate with the path (cannon side first)
+- [x] One ship per window, model prepared for several
+- [x] `Ship.SetSpeed`, `Ship.Fly`, `Ship.Stop`, `Spline.Length`
+- [x] Sample paths: circle, figure eight, slalom (`Spline.Sample`)
 - [ ] Tested by Bart4223
-
-## Phase 2 – Flying ⬜
-
-- [ ] Arc length table with accuracy tests
-- [ ] Saucer sprite from Asteroids (`id_1.png`)
-- [ ] Rotate with the path (cannon side first)
-- [ ] One ship, model prepared for several
-- [ ] `Ship.SetSpeed`, `Ship.Fly`, `Ship.Stop`, `Spline.Length`
-- [ ] Sample paths: circle, figure eight, slalom
 
 ## Phase 3 – Curve types, files and Mac app ⬜
 

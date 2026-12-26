@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Splines</title>
-<meta name="claude:search" content="Splines draws Catmull-Rom and Bézier curves with the mouse or with console commands, in several movable windows with undo and redo.">
+<meta name="claude:search" content="Splines draws Catmull-Rom and Bézier curves with the mouse or with console commands, in several movable windows with undo and redo. A small saucer flies along the paths at constant speed.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": []}</script>
 <style>
-  :root { color-scheme: light dark; --bg:#e6e6e6; --bar:#7d7d7d; --panel:#f4f4f4; --head:#8a8a8a; --ink:#222; --line:#888; --curve:#1457c8; --point:#c0392b; --handle:#2e8b57; }
+  :root { color-scheme: light dark; --bg:#e6e6e6; --bar:#7d7d7d; --panel:#f4f4f4; --head:#8a8a8a; --ink:#222; --line:#888; --curve:#1457c8; --point:#c0392b; --handle:#2e8b57; --halo:transparent; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#1c1c1e; --bar:#3a3a3d; --panel:#242427; --head:#46464a; --ink:#e2e2e6; --line:#55555a; --curve:#6f9dff; --point:#ff7b6b; --handle:#6fcf88; }
+    :root { --bg:#1c1c1e; --bar:#3a3a3d; --panel:#242427; --head:#46464a; --ink:#e2e2e6; --line:#55555a; --curve:#6f9dff; --point:#ff7b6b; --handle:#6fcf88; --halo:rgba(255,255,255,.9); }
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
@@ -18,6 +18,7 @@
   button:disabled { opacity: .45; }
   header { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 9px 14px; background: var(--bar); color: #fff; }
   header h1 { margin: 0 8px 0 0; font-size: 19px; }
+  header input[type=number] { width: 72px; font: inherit; }
   header label { display: flex; gap: 6px; align-items: center; }
   #desk { position: relative; flex: 1; min-height: 0; overflow: hidden; }
   .win { position: absolute; display: flex; flex-direction: column; min-width: 240px; min-height: 180px; overflow: hidden; resize: both; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 2px 8px rgba(0,0,0,.3); padding-bottom: 12px; }
@@ -50,6 +51,9 @@
   <button id="bDelete" type="button">Punkt löschen</button>
   <button id="bUndo" type="button" title="Cmd+Z">Rückgängig</button>
   <button id="bRedo" type="button" title="Umschalt+Cmd+Z">Wiederholen</button>
+  <label>Beispiel <select id="sSample"><option value="">wählen …</option><option value="Circle">Kreis</option><option value="Eight">Acht</option><option value="Slalom">Slalom</option></select></label>
+  <button id="bFly" type="button">Fliegen</button>
+  <label>Tempo <input id="iSpeed" type="number" min="1" max="2000" step="10" value="150"> px/s</label>
   <button id="bConsole" type="button">Konsole</button>
 </header>
 <main id="desk"></main>

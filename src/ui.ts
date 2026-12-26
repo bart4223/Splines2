@@ -1,4 +1,5 @@
 import * as c from "./core/index.ts";
+import saucerUrl from "./assets/saucer.png";
 
 type Drag = { kind: "point" | "handle"; n: number; sign: number; base: c.Doc; preview: c.Doc };
 type Win = {
@@ -9,6 +10,9 @@ type Win = {
   history: c.History;
   selected: number | null; // id of the selected point
   drag: Drag | null;
+  /** Prepared for several ships; for now a window has at most one. */
+  ships: c.Ship[];
+  speed: number;
 };
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -17,6 +21,20 @@ const wins: Win[] = [];
 let active: Win | null = null;
 let counter = 0;
 let zTop = 1;
+const saucer = new Image();
+saucer.src = saucerUrl;
+saucer.onload = () => refresh();
+
+/** Curve and arc table of a spline, calculated once per version of the spline. */
+const paths = new WeakMap<c.Spline, { curve: c.Cubic[]; table: c.ArcTable }>();
+function pathOf(s: c.Spline) {
+  let p = paths.get(s);
+  if (!p) {
+    const curve = c.segments(s);
+    paths.set(s, (p = { curve, table: c.arcTable(curve) }));
+  }
+  return p;
+}
 
 const say = (text: string) => { $("status").textContent = text; };
 const shown = (w: Win) => w.drag?.preview ?? w.history.doc;
@@ -26,17 +44,21 @@ function draw(w: Win): void {
   const cv = w.canvas;
   const dpr = window.devicePixelRatio || 1;
   const width = cv.clientWidth, height = cv.clientHeight;
-  cv.width = Math.round(width * dpr);
-  cv.height = Math.round(height * dpr);
+  const pw = Math.round(width * dpr), ph = Math.round(height * dpr);
+  if (cv.width !== pw || cv.height !== ph) {
+    cv.width = pw;
+    cv.height = ph;
+  }
   const g = cv.getContext("2d")!;
-  g.scale(dpr, dpr);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, width, height);
   const css = getComputedStyle(document.documentElement);
   const color = (name: string) => css.getPropertyValue(name).trim();
   const doc = shown(w);
 
   for (const s of doc.splines) {
     const on = s.name === doc.active;
-    const curve = c.segments(s);
+    const { curve } = pathOf(s);
     g.globalAlpha = on ? 1 : 0.45;
     g.strokeStyle = color("--curve");
     g.lineWidth = 2;
@@ -68,6 +90,54 @@ function draw(w: Win): void {
     });
   }
   g.globalAlpha = 1;
+  drawShips(g, w, doc, color("--halo"));
+}
+
+function drawShips(g: CanvasRenderingContext2D, w: Win, doc: c.Doc, halo: string): void {
+  if (!saucer.complete) return;
+  for (const ship of w.ships) {
+    const s = c.findSpline(doc, ship.spline);
+    if (!s || s.points.length < 2) continue;
+    const { curve, table } = pathOf(s);
+    const at = ship.length > 0 ? (ship.s * table.length) / ship.length : ship.s;
+    const { pos, angle } = c.poseAt(curve, table, at, ship.angle);
+    ship.angle = angle;
+    // The cannon of the saucer points to the right, which is angle 0.
+    g.save();
+    g.translate(pos.x, pos.y);
+    g.rotate(angle);
+    g.imageSmoothingEnabled = false;
+    // The sprite has a dark outline; in the dark theme a light rim keeps it visible.
+    g.shadowColor = halo;
+    g.shadowBlur = 4;
+    g.drawImage(saucer, -16, -16, 32, 32);
+    g.restore();
+  }
+}
+
+/** One ticker for all windows. Long pauses (hidden tab) are not caught up. */
+let frame = 0;
+let lastTime = 0;
+function tick(time: number): void {
+  const seconds = lastTime ? Math.min(0.1, (time - lastTime) / 1000) : 0;
+  lastTime = time;
+  let flying = false;
+  for (const w of wins) {
+    if (!w.ships.some((s) => s.flying)) continue;
+    const doc = shown(w);
+    w.ships = w.ships.map((ship) => {
+      const s = c.findSpline(doc, ship.spline);
+      if (!s) return { ...ship, flying: false };
+      return c.advance(ship, s.points.length < 2 ? 0 : pathOf(s).table.length, w.speed, seconds);
+    });
+    flying ||= w.ships.some((s) => s.flying);
+    draw(w);
+  }
+  frame = flying ? requestAnimationFrame(tick) : 0;
+  if (!flying) lastTime = 0;
+}
+function startTicker(): void {
+  if (!frame) frame = requestAnimationFrame(tick);
 }
 
 function syncToolbar(): void {
@@ -81,6 +151,11 @@ function syncToolbar(): void {
   $<HTMLButtonElement>("bDelete").disabled = !s?.points.some((p) => p.id === active?.selected);
   $<HTMLButtonElement>("bUndo").disabled = !active?.history.canUndo;
   $<HTMLButtonElement>("bRedo").disabled = !active?.history.canRedo;
+  const flying = !!active?.ships.some((x) => x.flying);
+  $<HTMLButtonElement>("bFly").textContent = flying ? "Stopp" : "Fliegen";
+  $<HTMLButtonElement>("bFly").disabled = !flying && (s?.points.length ?? 0) < 2;
+  const speed = $<HTMLInputElement>("iSpeed");
+  if (document.activeElement !== speed) speed.value = String(active?.speed ?? c.DEFAULT_SPEED);
 }
 
 function refresh(): void {
@@ -179,7 +254,7 @@ function openWindow(): Win {
   el.innerHTML = `<div class="wh"><b></b><button type="button" title="Fenster schließen">×</button></div><canvas></canvas>`;
   const head = el.querySelector<HTMLElement>(".wh")!;
   const close = head.querySelector("button")!;
-  const w: Win = { no, el, canvas: el.querySelector("canvas")!, title: head.querySelector("b")!, history: new c.History(), selected: null, drag: null };
+  const w: Win = { no, el, canvas: el.querySelector("canvas")!, title: head.querySelector("b")!, history: new c.History(), selected: null, drag: null, ships: [], speed: c.DEFAULT_SPEED };
   wins.push(w);
   desk.append(el);
   el.addEventListener("pointerdown", () => focus(w));
@@ -246,6 +321,26 @@ const app: c.App = {
     return `Window ${n} is current.`;
   },
   clearLog: () => log.replaceChildren(),
+  fly: () => {
+    const w = active ?? openWindow();
+    const s = c.activeSpline(w.history.doc);
+    if (s.points.length < 2) throw new Error("The ship needs a path of at least two points.");
+    const old = w.ships.find((x) => x.spline === s.name);
+    w.ships = [old ? { ...old, flying: true } : c.newShip(s.name)];
+    startTicker();
+    return `The ship flies on ${s.name}.`;
+  },
+  stop: () => {
+    const w = active;
+    if (!w?.ships.some((x) => x.flying)) return "No ship is flying.";
+    w.ships = w.ships.map((x) => ({ ...x, flying: false }));
+    return "Ship stopped.";
+  },
+  setSpeed: (speed) => {
+    const w = active ?? openWindow();
+    w.speed = c.checkSpeed(speed);
+    return `Speed ${speed} px/s.`;
+  },
 };
 
 const cmd = $<HTMLInputElement>("cmd");
@@ -303,6 +398,17 @@ cmd.addEventListener("paste", (e) => {
   }
 });
 
+$("bFly").addEventListener("click", () => run(active?.ships.some((x) => x.flying) ? "Ship.Stop" : "Ship.Fly"));
+$("iSpeed").addEventListener("change", () => {
+  const input = $<HTMLInputElement>("iSpeed");
+  run(`Ship.SetSpeed ${input.value || 0}`);
+  input.value = String(active?.speed ?? c.DEFAULT_SPEED);
+});
+$("sSample").addEventListener("change", () => {
+  const select = $<HTMLSelectElement>("sSample");
+  if (select.value) run(`Spline.Sample ${select.value}`);
+  select.value = "";
+});
 $("bWindow").addEventListener("click", () => run("Window.New"));
 $("bSpline").addEventListener("click", () => {
   const doc = app.history().doc;
@@ -325,7 +431,7 @@ $("bConsole").addEventListener("click", () => {
 });
 
 document.addEventListener("keydown", (e) => {
-  if ((e.target as HTMLElement).matches("input[type=text], select")) return;
+  if ((e.target as HTMLElement).matches("input[type=text], input[type=number], select")) return;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
     e.preventDefault();
     run(e.shiftKey ? "Edit.Redo" : "Edit.Undo");

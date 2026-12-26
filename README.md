@@ -2,7 +2,7 @@
 
 Splines is a spline lab: draw curves, calculate them and let a small spaceship fly along them. It is a new design in TypeScript, built as an installable artifact app like Grids.
 
-Status: Phase 1 (drawing) is ready for testing. Open `dist/Splines.html` in a browser. See [ToDo.md](ToDo.md).
+Status: Phase 2 (flying) is ready for testing. Open `dist/Splines.html` in a browser. See [ToDo.md](ToDo.md).
 
 ## Starting point
 
@@ -22,7 +22,7 @@ The ship graphic is `id_1.png` (32 × 32 pixels) from [Asteroids](https://github
 
 ## Features
 
-Drawing, windows and console work since Phase 1. Calculating length and flying follow in Phase 2.
+Drawing, windows and console work since Phase 1, length and flight since Phase 2.
 
 - **Draw:** add, move and delete control points; the curve follows immediately. Open and closed paths.
 - **Calculate:** position, tangent and length. Catmull-Rom and Bézier first, then B-spline and natural cubic spline.
@@ -77,6 +77,7 @@ The commands follow the notation of Grids. A script is a text file with the same
 | `Window.New`, `Window.Select 2` | open or choose a window | 1 |
 | `Application.Help`, `Application.Clear` | list all commands, clear the console | 1 |
 | `Spline.Length` | print the length | 2 |
+| `Spline.Sample Eight` | add a sample path: Circle, Eight or Slalom | 2 |
 | `Ship.SetSpeed 150` | set the speed | 2 |
 | `Ship.Fly`, `Ship.Stop` | start or stop the flight | 2 |
 | `Spline.SetType BSpline` | change the curve type | 3 |
@@ -91,6 +92,10 @@ Tab or the right arrow takes the grey proposal, arrow up and down walk through t
 | Move a point or Bézier handle | drag |
 | Delete the selected point | Delete or Backspace |
 | Undo / redo | Cmd+Z / Shift+Cmd+Z (Ctrl works too) |
+| Start / stop the ship | button "Fliegen" / "Stopp" |
+| Speed | field "Tempo", 1 to 2000 pixels per second |
+
+The ship stays on the spline on which it started. At the end of a path it continues at the start. While points are moved it keeps its relative place.
 
 ## Roadmap
 
@@ -137,7 +142,10 @@ The user interface is in German.
 | Path | Content |
 | --- | --- |
 | `src/core/geometry.ts` | Catmull-Rom and Bézier as cubic segments |
+| `src/core/arclength.ts` | arc length table, pose at a distance |
+| `src/core/ship.ts`, `samples.ts` | flight state and sample paths |
 | `src/core/document.ts` | domain model, changes and undo history |
 | `src/core/commands.ts` | command table, execution, help and proposals |
 | `src/ui.ts`, `src/page.html` | user interface |
+| `src/assets/saucer.png` | ship sprite from Asteroids |
 | `tests/` | tests for the core |

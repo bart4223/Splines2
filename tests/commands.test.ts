@@ -4,7 +4,8 @@ import * as d from "../src/core/index.ts";
 
 function fakeApp() {
   const history = new d.History();
-  const app: d.App = { history: () => history, newWindow: () => "new", selectWindow: (n) => `window ${n}`, clearLog: () => {} };
+  const app: d.App = { history: () => history, newWindow: () => "new", selectWindow: (n) => `window ${n}`, clearLog: () => {}, fly: () => "fly", stop: () => "stop",
+    setSpeed: (n) => `speed ${d.checkSpeed(n)}` };
   return { app, history };
 }
 
@@ -33,4 +34,15 @@ test("proposals for command names and types", () => {
   assert.equal(d.propose("spline.addp"), "spline.addpoint".slice(0, 11) + "oint ");
   assert.equal(d.propose("Spline.New Orbit be"), "Spline.New Orbit bezier");
   assert.equal(d.propose("xyz"), "");
+});
+
+test("samples, length and ship commands", () => {
+  const { app, history } = fakeApp();
+  assert.ok(d.execute(app, "Spline.Sample circle").ok);
+  assert.ok(d.execute(app, "Spline.Sample Circle").ok);
+  assert.deepEqual(history.doc.splines.map((s) => s.name), ["Circle", "Circle2"]);
+  assert.match(d.execute(app, "Spline.Length").text, /^Circle2: 78\d\.\d px$/);
+  assert.equal(d.execute(app, "Ship.SetSpeed 200").text, "speed 200");
+  assert.equal(d.execute(app, "Ship.SetSpeed 0").ok, false);
+  assert.equal(d.propose("Spline.Sample sl"), "Spline.Sample slalom");
 });

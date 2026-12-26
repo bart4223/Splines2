@@ -8,6 +8,7 @@ const result = await build({
   format: "iife",
   target: "es2022",
   charset: "utf8",
+  loader: { ".png": "dataurl" },
   write: false,
 });
 
