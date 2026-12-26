@@ -12,6 +12,7 @@ export type App = {
   history(): d.History;
   newWindow(): string;
   selectWindow(n: number): string;
+  arrangeWindows(): string;
   clearLog(): void;
   /** Starts or resumes the ship on the active spline of the current window. */
   fly(): string;
@@ -130,6 +131,7 @@ export const COMMANDS: readonly Command[] = [
       const t = splineType(type);
       return edit(a, (doc) => d.setType(doc, t), (doc) => `${d.activeSpline(doc).name} is ${TYPE_NAMES[t]}.`);
     } },
+  { name: "Window.Arrange", usage: "", help: "Tile all windows over the free area.", args: 0, run: (a) => a.arrangeWindows() },
   { name: "Window.New", usage: "", help: "Open a new window.", args: 0, run: (a) => a.newWindow() },
   { name: "Window.Overlay", usage: "on|off", help: "Show the active points with all curve types.", args: 1, choices: ["On", "Off"],
     run: (a, [v]) => a.setOverlay(onOff(v)) },

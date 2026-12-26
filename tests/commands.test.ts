@@ -4,7 +4,7 @@ import * as d from "../src/core/index.ts";
 
 function fakeApp() {
   const history = new d.History();
-  const app: d.App = { history: () => history, newWindow: () => "new", selectWindow: (n) => `window ${n}`, clearLog: () => {}, fly: () => "fly", stop: () => "stop",
+  const app: d.App = { history: () => history, newWindow: () => "new", selectWindow: (n) => `window ${n}`, clearLog: () => {}, arrangeWindows: () => "arranged", fly: () => "fly", stop: () => "stop",
     setSpeed: (n) => `speed ${d.checkSpeed(n)}`, save: () => "save", openFile: () => "open", openScript: () => "script", saveScript: () => "saveScript",
     setOverlay: (on) => `overlay ${on}`, setModern: (on) => `modern ${on}` };
   return { app, history };

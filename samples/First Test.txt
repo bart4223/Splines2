@@ -20,5 +20,9 @@ Spline.AddPoint 191 546
 Spline.AddPoint 552 663
 Spline.AddPoint 835 651
 Spline.AddPoint 1015 361
+Spline.SetHandle 8 -90 52
+Spline.SetHandle 18 86 24
 Spline.SetHandle 19 -136 -139
 Spline.Close
+Ship.SetSpeed 150
+Ship.Fly

@@ -18,6 +18,9 @@ type Win = {
   /** The document as it was last loaded or saved; anything else is lost on closing. */
   saved: c.Doc;
   overlay: boolean;
+  view: c.View;
+  /** Set by arranging: the view then follows the size of the window. */
+  fitted: boolean;
 };
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -62,22 +65,33 @@ function stroke(g: CanvasRenderingContext2D, curve: c.Cubic[]): void {
   g.stroke();
 }
 
-function drawOverlay(g: CanvasRenderingContext2D, s: c.Spline, color: (name: string) => string, height: number): void {
-  g.lineWidth = 1.5;
+function drawOverlay(g: CanvasRenderingContext2D, s: c.Spline, color: (name: string) => string, height: number, k: number): void {
+  const dpr = window.devicePixelRatio || 1;
+  g.lineWidth = 1.5 / k;
   c.SPLINE_TYPES.forEach((type, i) => {
     g.strokeStyle = g.fillStyle = color(`--t-${type}`);
     // Different dash offsets keep curves visible that lie on top of each other.
     if (type !== s.type) {
-      g.setLineDash([7, 6]);
-      g.lineDashOffset = i * 3;
+      g.setLineDash([7 / k, 6 / k]);
+      g.lineDashOffset = (i * 3) / k;
       stroke(g, variantOf(s, type));
       g.setLineDash([]);
     }
+    // The legend stays in its corner, whatever the view is.
+    g.save();
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const y = height - 10 - (c.SPLINE_TYPES.length - 1 - i) * 15;
     g.fillRect(8, y - 5, 16, 3);
     g.font = `${type === s.type ? "bold " : ""}11px system-ui, sans-serif`;
     g.fillText(TYPE_LABELS[type], 30, y);
+    g.restore();
   });
+}
+
+/** Fits all curves of the window into its canvas. */
+function fitView(w: Win): void {
+  const all = w.history.doc.splines.flatMap((s) => [...s.points, ...pathOf(s).curve.flat()]);
+  w.view = c.fit(all, w.canvas.clientWidth, w.canvas.clientHeight);
 }
 
 const say = (text: string) => { $("status").textContent = text; };
@@ -96,6 +110,10 @@ function draw(w: Win): void {
   const g = cv.getContext("2d")!;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, width, height);
+  // From here on in document coordinates; k keeps lines, points and labels at their size on screen.
+  const { scale: k, dx, dy } = w.view;
+  g.translate(dx, dy);
+  g.scale(k, k);
   const css = getComputedStyle(document.documentElement);
   const color = (name: string) => css.getPropertyValue(name).trim();
   const doc = shown(w);
@@ -104,12 +122,12 @@ function draw(w: Win): void {
     const on = s.name === doc.active;
     const { curve } = pathOf(s);
     g.globalAlpha = on ? 1 : 0.45;
-    if (on && w.overlay && s.points.length > 1) drawOverlay(g, s, color, height);
+    if (on && w.overlay && s.points.length > 1) drawOverlay(g, s, color, height, k);
     // A B-spline does not run through its points, so their polygon shows the order.
     if (on && s.type === "bspline" && s.points.length > 1) {
       g.strokeStyle = color("--line");
-      g.lineWidth = 1;
-      g.setLineDash([3, 4]);
+      g.lineWidth = 1 / k;
+      g.setLineDash([3 / k, 4 / k]);
       g.beginPath();
       for (const p of s.points) g.lineTo(p.x, p.y);
       if (s.closed) g.closePath();
@@ -117,27 +135,27 @@ function draw(w: Win): void {
       g.setLineDash([]);
     }
     g.strokeStyle = color(on && w.overlay ? `--t-${s.type}` : "--curve");
-    g.lineWidth = on && w.overlay ? 3 : 2;
+    g.lineWidth = (on && w.overlay ? 3 : 2) / k;
     stroke(g, curve);
     if (!on) continue;
     s.points.forEach((p, i) => {
       if (s.type === "bezier" && s.points.length > 1) {
         const h = c.handleOf(s, i);
         g.strokeStyle = g.fillStyle = color("--handle");
-        g.lineWidth = 1;
+        g.lineWidth = 1 / k;
         g.beginPath();
         g.moveTo(p.x - h.x, p.y - h.y);
         g.lineTo(p.x + h.x, p.y + h.y);
         g.stroke();
-        for (const k of [-1, 1]) g.fillRect(p.x + k * h.x - 3, p.y + k * h.y - 3, 6, 6);
+        for (const side of [-1, 1]) g.fillRect(p.x + side * h.x - 3 / k, p.y + side * h.y - 3 / k, 6 / k, 6 / k);
       }
       g.fillStyle = color("--point");
       g.beginPath();
-      g.arc(p.x, p.y, p.id === w.selected ? 7 : 5, 0, 7);
+      g.arc(p.x, p.y, (p.id === w.selected ? 7 : 5) / k, 0, 7);
       g.fill();
       g.fillStyle = color("--ink");
-      g.font = "11px system-ui, sans-serif";
-      g.fillText(String(i + 1), p.x + 8, p.y - 6);
+      g.font = `${11 / k}px system-ui, sans-serif`;
+      g.fillText(String(i + 1), p.x + 8 / k, p.y - 6 / k);
     });
   }
   g.globalAlpha = 1;
@@ -241,9 +259,9 @@ function run(line: string): boolean {
 
 const local = (w: Win, e: PointerEvent): c.Vec => {
   const r = w.canvas.getBoundingClientRect();
-  return { x: Math.round(e.clientX - r.left), y: Math.round(e.clientY - r.top) };
+  const { scale, dx, dy } = w.view;
+  return { x: Math.round((e.clientX - r.left - dx) / scale), y: Math.round((e.clientY - r.top - dy) / scale) };
 };
-const hit = (a: c.Vec, x: number, y: number) => Math.hypot(a.x - x, a.y - y) <= 9;
 
 function pointerDown(w: Win, e: PointerEvent): void {
   if (e.button !== 0) return;
@@ -251,6 +269,7 @@ function pointerDown(w: Win, e: PointerEvent): void {
   const at = local(w, e);
   const doc = w.history.doc;
   const s = activeOf(doc);
+  const hit = (a: c.Vec, x: number, y: number) => Math.hypot(a.x - x, a.y - y) <= 9 / w.view.scale;
   const start = (kind: Drag["kind"], n: number, sign = 1) => {
     w.drag = { kind, n, sign, base: doc, preview: doc };
     w.canvas.setPointerCapture(e.pointerId);
@@ -310,7 +329,7 @@ function openWindow(doc: c.Doc = c.emptyDoc(), name: string | null = null): Win 
   el.innerHTML = `<div class="wh"><b></b><button type="button" title="Fenster schließen">×</button></div><canvas></canvas>`;
   const head = el.querySelector<HTMLElement>(".wh")!;
   const close = head.querySelector("button")!;
-  const w: Win = { no, el, canvas: el.querySelector("canvas")!, title: head.querySelector("b")!, history: new c.History(doc), selected: null, drag: null, ships: [], speed: c.DEFAULT_SPEED, name, saved: doc, overlay: false };
+  const w: Win = { no, el, canvas: el.querySelector("canvas")!, title: head.querySelector("b")!, history: new c.History(doc), selected: null, drag: null, ships: [], speed: c.DEFAULT_SPEED, name, saved: doc, overlay: false, view: c.IDENTITY, fitted: false };
   wins.push(w);
   desk.append(el);
   el.addEventListener("pointerdown", () => focus(w));
@@ -353,7 +372,9 @@ function openWindow(doc: c.Doc = c.emptyDoc(), name: string | null = null): Win 
 const observer = new ResizeObserver((entries) => {
   for (const e of entries) {
     const w = wins.find((x) => x.canvas === e.target);
-    if (w) draw(w);
+    if (!w) continue;
+    if (w.fitted && !w.drag) fitView(w);
+    draw(w);
   }
 });
 
@@ -493,6 +514,19 @@ const app: c.App = {
     return `Window ${n} is current.`;
   },
   clearLog: () => log.replaceChildren(),
+  arrangeWindows: () => {
+    c.tile(wins.length, desk.clientWidth, desk.clientHeight).forEach((b, i) => {
+      const el = wins[i].el;
+      el.querySelector<HTMLElement>(".wh")!.onpointermove = null; // no drag may survive the new layout
+      // Many windows get smaller than the usual minimum; without this they would overlap.
+      el.style.minWidth = `${Math.min(240, b.width)}px`;
+      el.style.minHeight = `${Math.min(180, b.height)}px`;
+      Object.assign(el.style, { left: `${b.x}px`, top: `${b.y}px`, width: `${b.width}px`, height: `${b.height}px` });
+      wins[i].fitted = true;
+      fitView(wins[i]);
+    });
+    return `${wins.length} window(s) arranged.`;
+  },
   fly: () => {
     const w = active ?? openWindow();
     const s = c.activeSpline(w.history.doc);
@@ -584,6 +618,7 @@ $("bSaveScript").addEventListener("click", () => run("File.SaveScript"));
 $("bScript").addEventListener("click", () => run("Script.Run"));
 onPick("fileOpen", openContent);
 onPick("fileScript", runFile);
+$("bArrange").addEventListener("click", () => run("Window.Arrange"));
 $("bWindow").addEventListener("click", () => run("Window.New"));
 $("bSpline").addEventListener("click", () => {
   const doc = app.history().doc;
@@ -680,6 +715,7 @@ function icon(): string {
       item("Stopp", "Ship.Stop"),
     ] },
     { label: "Ansicht", submenu: [
+      item("Fenster anordnen", "Window.Arrange", "CmdOrCtrl+9"),
       { label: "Konsole ein/aus", accelerator: "CmdOrCtrl+Shift+R", click: toggleConsole },
       { label: "Vergleich ein/aus", click: () => run(`Window.Overlay ${active?.overlay ? "Off" : "On"}`) },
       { label: "Modern look ein/aus", click: () => run(`Application.ModernLook ${$<HTMLInputElement>("cModern").checked ? "Off" : "On"}`) },

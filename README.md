@@ -82,6 +82,7 @@ The commands follow the notation of Grids. A script is a text file with the same
 | `Ship.SetSpeed 150` | set the speed | 2 |
 | `Ship.Fly`, `Ship.Stop` | start or stop the flight | 2 |
 | `Spline.SetType BSpline` | change the curve type: CatmullRom, Bezier, BSpline, Natural | 3 |
+| `Window.Arrange` | tile all windows over the free area (button "Anordnen", Cmd+9 in the Mac app) | 3 |
 | `Window.Overlay On` | show the active points with all curve types | 3 |
 | `File.Save`, `File.Open` | save the window, open a file in a new window | 3 |
 | `Script.Run` | pick a script file and run it | 3 |
@@ -91,6 +92,8 @@ The commands follow the notation of Grids. A script is a text file with the same
 Tab or the right arrow takes the grey proposal, arrow up and down walk through the history. Several pasted lines run one after the other.
 
 A script is checked completely before the first command runs, so a typing error changes nothing. At run time it stops at the first failing line and names it. See `samples/Orbit.txt`.
+
+"Anordnen" lays all windows side by side. A window whose curves no longer fit shows them smaller; the coordinates stay as they are.
 
 `File.SaveScript` writes the active spline with points, handles, type and open or closed, followed by `Ship.SetSpeed` with the speed of the window and `Ship.Fly`. The script runs in a window that has no spline of that name; remove the `//` before `Window.New` to open a new one.
 
@@ -173,6 +176,7 @@ The user interface is in German.
 | `src/core/arclength.ts` | arc length table, pose at a distance |
 | `src/core/ship.ts`, `samples.ts` | flight state and sample paths |
 | `src/core/document.ts` | domain model, changes and undo history |
+| `src/core/arrange.ts` | tiling of the windows and fitting their content |
 | `src/core/script.ts`, `files.ts` | script runner and file format |
 | `samples/` | sample script |
 | `src/core/commands.ts` | command table, execution, help and proposals |

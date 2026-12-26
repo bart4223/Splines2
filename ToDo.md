@@ -50,6 +50,7 @@ Status as of 2026-12-26: Phases 1 and 2 done, Phase 3 delivered, waiting for tes
 - [x] Own JSON format (`*.splines.json`), save as download, open in a new window
 - [x] Optional modern look (checkbox, remembered)
 - [x] Menu and Dock icon for the Mac app
+- [x] Arrange windows as in Curves (`Window.Arrange`)
 - [ ] Install as Mac app and verify (Bart4223)
 - [ ] Tested by Bart4223
 
