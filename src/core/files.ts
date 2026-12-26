@@ -56,7 +56,7 @@ export function fromJson(text: string): FileContent {
   let points = 0;
   for (const item of list(root.splines, "splines", MAX_SPLINES)) {
     const s = object(item, "A spline");
-    if (typeof s.name !== "string" || /\s/.test(s.name) || !s.name) throw new Error("A spline needs a name without spaces.");
+    if (typeof s.name !== "string" || /\s|\/\//.test(s.name) || !s.name) throw new Error("A spline needs a name without spaces and //.");
     if (!SPLINE_TYPES.includes(s.type as SplineType)) throw new Error(`${s.name}: unknown type ${String(s.type)}.`);
     doc = newSpline(doc, s.name, s.type as SplineType);
     const all = list(s.points, `${s.name}: points`, MAX_POINTS);

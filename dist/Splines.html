@@ -59,6 +59,7 @@
   <button id="bOpen" type="button" title="Cmd+O">Öffnen …</button>
   <button id="bSave" type="button" title="Cmd+S">Speichern</button>
   <button id="bScript" type="button">Skript …</button>
+  <button id="bSaveScript" type="button" title="Aktiven Spline als Skript speichern">Als Skript</button>
   <input id="fileOpen" type="file" accept=".json" multiple hidden>
   <input id="fileScript" type="file" accept=".txt" hidden>
   <label>Neu als <select id="sType"><option value="CatmullRom">Catmull-Rom</option><option value="Bezier">Bézier</option><option value="BSpline">B-Spline</option><option value="Natural">Natürlich</option></select></label>
@@ -415,6 +416,7 @@
     },
     { name: "File.Open", usage: "", help: "Open a *.splines.json file in a new window.", args: 0, run: (a) => a.openFile() },
     { name: "File.Save", usage: "", help: "Save the current window as *.splines.json.", args: 0, run: (a) => a.save() },
+    { name: "File.SaveScript", usage: "", help: "Save the active spline as a script.", args: 0, run: (a) => a.saveScript() },
     { name: "Script.Run", usage: "", help: "Pick a script file and run it.", args: 0, run: (a) => a.openScript() },
     { name: "Ship.Fly", usage: "", help: "Start the ship on the active spline.", args: 0, run: (a) => a.fly() },
     { name: "Ship.SetSpeed", usage: "n", help: "Speed in pixels per second.", args: 1, run: (a, [n]) => a.setSpeed(num(n)) },
@@ -607,6 +609,21 @@
     }
     return { ok: true, steps };
   }
+  function scriptOf(s, speed) {
+    const handles = s.points.some((p) => p.handle);
+    const lines2 = [
+      `// ${s.name}: ${TYPE_NAMES[s.type]}, ${s.closed ? "closed" : "open"}, ${s.points.length} points`,
+      "// Window.New",
+      `Spline.New ${s.name} ${TYPE_NAMES[handles ? "bezier" : s.type]}`,
+      ...s.points.map((p) => `Spline.AddPoint ${p.x} ${p.y}`),
+      ...s.points.flatMap((p, i) => p.handle ? [`Spline.SetHandle ${i + 1} ${p.handle.x} ${p.handle.y}`] : [])
+    ];
+    if (handles && s.type !== "bezier") lines2.push(`Spline.SetType ${TYPE_NAMES[s.type]}`);
+    if (s.closed) lines2.push("Spline.Close");
+    lines2.push(`Ship.SetSpeed ${speed}`);
+    if (s.points.length > 1) lines2.push("Ship.Fly");
+    return lines2.join("\n") + "\n";
+  }
 
   // src/core/files.ts
   var FILE_SUFFIX = ".splines.json";
@@ -649,7 +666,7 @@
     let points = 0;
     for (const item of list(root.splines, "splines", MAX_SPLINES)) {
       const s = object(item, "A spline");
-      if (typeof s.name !== "string" || /\s/.test(s.name) || !s.name) throw new Error("A spline needs a name without spaces.");
+      if (typeof s.name !== "string" || /\s|\/\//.test(s.name) || !s.name) throw new Error("A spline needs a name without spaces and //.");
       if (!SPLINE_TYPES.includes(s.type)) throw new Error(`${s.name}: unknown type ${String(s.type)}.`);
       doc = newSpline(doc, s.name, s.type);
       const all = list(s.points, `${s.name}: points`, MAX_POINTS);
@@ -842,6 +859,7 @@
     const type = $("sActiveType");
     type.disabled = !s;
     if (s) type.value = TYPE_NAMES[s.type];
+    $("bSaveScript").disabled = !s;
     $("cOverlay").checked = !!active?.overlay;
     $("bDelete").disabled = !s?.points.some((p) => p.id === active?.selected);
     $("bUndo").disabled = !active?.history.canUndo;
@@ -1002,12 +1020,10 @@
     print(text, ok ? "" : "err");
   }
   var downloads = null;
-  async function save(w) {
-    const doc = w.history.doc;
-    const base = (w.name ?? `Fenster${w.no}`).replace(/[^\p{L}\p{N} ._-]/gu, "_");
-    const filename = base + FILE_SUFFIX;
+  var safeName = (name) => name.replace(/[^\p{L}\p{N} ._-]/gu, "_");
+  async function offer(filename, text, type) {
     try {
-      const data = new Blob([toJson({ doc, speed: w.speed })], { type: "application/json" });
+      const data = new Blob([text], { type });
       if (downloads) await downloads.save({ filename, data });
       else if (!window.claude) {
         const a = document.createElement("a");
@@ -1016,11 +1032,19 @@
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1e3);
       } else throw new Error("Saving is not available in this view.");
-      w.saved = doc;
-      w.name = base;
       report(`${filename} saved.`);
+      return true;
     } catch (e) {
       report(`${filename} was not saved. ${e instanceof Error ? e.message : e?.message ?? ""}`, false);
+      return false;
+    }
+  }
+  async function save(w) {
+    const doc = w.history.doc;
+    const base = safeName(w.name ?? `Fenster${w.no}`);
+    if (await offer(base + FILE_SUFFIX, toJson({ doc, speed: w.speed }), "application/json")) {
+      w.saved = doc;
+      w.name = base;
     }
     refresh();
   }
@@ -1075,6 +1099,12 @@
     },
     openFile: () => {
       $("fileOpen").click();
+      return "";
+    },
+    saveScript: () => {
+      const w = active ?? openWindow();
+      const s = activeSpline(w.history.doc);
+      void offer(`${safeName(s.name)}.txt`, scriptOf(s, w.speed), "text/plain").then(refresh);
       return "";
     },
     openScript: () => {
@@ -1182,6 +1212,7 @@
   $("cModern").addEventListener("change", () => run(`Application.ModernLook ${$("cModern").checked ? "On" : "Off"}`));
   $("bOpen").addEventListener("click", () => run("File.Open"));
   $("bSave").addEventListener("click", () => run("File.Save"));
+  $("bSaveScript").addEventListener("click", () => run("File.SaveScript"));
   $("bScript").addEventListener("click", () => run("Script.Run"));
   onPick("fileOpen", openContent);
   onPick("fileScript", runFile);
@@ -1267,6 +1298,7 @@
         item("Neues Fenster", "Window.New", "CmdOrCtrl+N"),
         item("Öffnen … (⌘O)", "File.Open"),
         item("Speichern (⌘S)", "File.Save"),
+        item("Spline als Skript speichern", "File.SaveScript"),
         { type: "separator" },
         item("Skript ausführen …", "Script.Run")
       ] },

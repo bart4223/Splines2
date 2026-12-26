@@ -1,0 +1,24 @@
+// Spline1: Bezier, closed, 19 points
+// Window.New
+Spline.New Spline1 Bezier
+Spline.AddPoint 89 76
+Spline.AddPoint 247 50
+Spline.AddPoint 364 137
+Spline.AddPoint 413 257
+Spline.AddPoint 802 287
+Spline.AddPoint 876 102
+Spline.AddPoint 1060 109
+Spline.AddPoint 1101 338
+Spline.AddPoint 1036 457
+Spline.AddPoint 729 560
+Spline.AddPoint 541 454
+Spline.AddPoint 538 219
+Spline.AddPoint 437 169
+Spline.AddPoint 249 253
+Spline.AddPoint 175 383
+Spline.AddPoint 191 546
+Spline.AddPoint 552 663
+Spline.AddPoint 835 651
+Spline.AddPoint 1015 361
+Spline.SetHandle 19 -136 -139
+Spline.Close

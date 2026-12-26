@@ -85,11 +85,14 @@ The commands follow the notation of Grids. A script is a text file with the same
 | `Window.Overlay On` | show the active points with all curve types | 3 |
 | `File.Save`, `File.Open` | save the window, open a file in a new window | 3 |
 | `Script.Run` | pick a script file and run it | 3 |
+| `File.SaveScript` | save the active spline as a script (`Name.txt`) | 3 |
 | `Application.ModernLook On` | switch the modern look | 3 |
 
 Tab or the right arrow takes the grey proposal, arrow up and down walk through the history. Several pasted lines run one after the other.
 
 A script is checked completely before the first command runs, so a typing error changes nothing. At run time it stops at the first failing line and names it. See `samples/Orbit.txt`.
+
+`File.SaveScript` writes the active spline with points, handles, type and open or closed, followed by `Ship.SetSpeed` with the speed of the window and `Ship.Fly`. The script runs in a window that has no spline of that name; remove the `//` before `Window.New` to open a new one.
 
 ## Curve types
 

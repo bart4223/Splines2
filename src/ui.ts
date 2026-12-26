@@ -202,6 +202,7 @@ function syncToolbar(): void {
   const type = $<HTMLSelectElement>("sActiveType");
   type.disabled = !s;
   if (s) type.value = c.TYPE_NAMES[s.type];
+  $<HTMLButtonElement>("bSaveScript").disabled = !s;
   $<HTMLInputElement>("cOverlay").checked = !!active?.overlay;
   $<HTMLButtonElement>("bDelete").disabled = !s?.points.some((p) => p.id === active?.selected);
   $<HTMLButtonElement>("bUndo").disabled = !active?.history.canUndo;
@@ -374,13 +375,12 @@ function report(text: string, ok = true): void {
 
 let downloads: any = null;
 
-/** Saves through Claude; outside Claude as an ordinary browser download. */
-async function save(w: Win): Promise<void> {
-  const doc = w.history.doc;
-  const base = (w.name ?? `Fenster${w.no}`).replace(/[^\p{L}\p{N} ._-]/gu, "_");
-  const filename = base + c.FILE_SUFFIX;
+const safeName = (name: string) => name.replace(/[^\p{L}\p{N} ._-]/gu, "_");
+
+/** Saves through Claude; outside Claude as an ordinary browser download. True when it worked. */
+async function offer(filename: string, text: string, type: string): Promise<boolean> {
   try {
-    const data = new Blob([c.toJson({ doc, speed: w.speed })], { type: "application/json" });
+    const data = new Blob([text], { type });
     if (downloads) await downloads.save({ filename, data });
     else if (!(window as any).claude) {
       const a = document.createElement("a");
@@ -389,11 +389,20 @@ async function save(w: Win): Promise<void> {
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     } else throw new Error("Saving is not available in this view.");
-    w.saved = doc;
-    w.name = base;
     report(`${filename} saved.`);
+    return true;
   } catch (e) {
     report(`${filename} was not saved. ${e instanceof Error ? e.message : (e as any)?.message ?? ""}`, false);
+    return false;
+  }
+}
+
+async function save(w: Win): Promise<void> {
+  const doc = w.history.doc;
+  const base = safeName(w.name ?? `Fenster${w.no}`);
+  if (await offer(base + c.FILE_SUFFIX, c.toJson({ doc, speed: w.speed }), "application/json")) {
+    w.saved = doc;
+    w.name = base;
   }
   refresh();
 }
@@ -456,6 +465,12 @@ const app: c.App = {
   },
   openFile: () => {
     $<HTMLInputElement>("fileOpen").click();
+    return "";
+  },
+  saveScript: () => {
+    const w = active ?? openWindow();
+    const s = c.activeSpline(w.history.doc);
+    void offer(`${safeName(s.name)}.txt`, c.scriptOf(s, w.speed), "text/plain").then(refresh);
     return "";
   },
   openScript: () => {
@@ -565,6 +580,7 @@ $("cOverlay").addEventListener("change", () => run(`Window.Overlay ${$<HTMLInput
 $("cModern").addEventListener("change", () => run(`Application.ModernLook ${$<HTMLInputElement>("cModern").checked ? "On" : "Off"}`));
 $("bOpen").addEventListener("click", () => run("File.Open"));
 $("bSave").addEventListener("click", () => run("File.Save"));
+$("bSaveScript").addEventListener("click", () => run("File.SaveScript"));
 $("bScript").addEventListener("click", () => run("Script.Run"));
 onPick("fileOpen", openContent);
 onPick("fileScript", runFile);
@@ -651,6 +667,7 @@ function icon(): string {
       item("Neues Fenster", "Window.New", "CmdOrCtrl+N"),
       item("Öffnen … (⌘O)", "File.Open"),
       item("Speichern (⌘S)", "File.Save"),
+      item("Spline als Skript speichern", "File.SaveScript"),
       { type: "separator" },
       item("Skript ausführen …", "Script.Run"),
     ] },

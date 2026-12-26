@@ -91,3 +91,23 @@ test("a typing error in a script runs nothing", () => {
   assert.equal(run.steps[0].line, 2);
   assert.equal(history.doc.splines.length, 0);
 });
+
+test("a spline saved as a script is built again exactly, also with handles", () => {
+  for (const type of d.SPLINE_TYPES) {
+    let doc = d.newSpline(d.emptyDoc(), "A", "bezier");
+    doc = d.addPoint(d.addPoint(d.addPoint(doc, 1, 2), 30.5, 40), -7, 90);
+    doc = d.setType(d.setClosed(d.setHandle(doc, 2, { x: 5, y: -6 }), true), type);
+    const { app, history } = fakeApp();
+    const ship: unknown[] = [];
+    app.setSpeed = (n) => (ship.push(n), "");
+    app.fly = () => (ship.push("fly"), "");
+    assert.ok(d.runScript(app, d.scriptOf(doc.splines[0], 200)).ok, type);
+    assert.deepEqual(history.doc.splines, doc.splines);
+    assert.deepEqual(ship, [200, "fly"]);
+  }
+});
+
+test("the script of a spline without a path does not try to fly", () => {
+  const doc = d.addPoint(d.newSpline(d.emptyDoc(), "A", "natural"), 1, 2);
+  assert.match(d.scriptOf(doc.splines[0], 150), /Ship\.SetSpeed 150\n$/);
+});

@@ -46,6 +46,7 @@ Status as of 2026-12-26: Phases 1 and 2 done, Phase 3 delivered, waiting for tes
 - [x] B-spline and natural cubic spline, `Spline.SetType`
 - [x] Overlay curve types (checkbox "Vergleich", `Window.Overlay`)
 - [x] Script runner with `//` comments, sample `samples/Orbit.txt`
+- [x] Save the active spline as a script (`File.SaveScript`)
 - [x] Own JSON format (`*.splines.json`), save as download, open in a new window
 - [x] Optional modern look (checkbox, remembered)
 - [x] Menu and Dock icon for the Mac app

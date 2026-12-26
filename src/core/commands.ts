@@ -20,6 +20,7 @@ export type App = {
   save(): string;
   openFile(): string;
   openScript(): string;
+  saveScript(): string;
   setOverlay(on: boolean): string;
   setModern(on: boolean): string;
 };
@@ -74,6 +75,7 @@ export const COMMANDS: readonly Command[] = [
     run: (a) => (a.history().undo() ? "Undone." : "Nothing to undo.") },
   { name: "File.Open", usage: "", help: "Open a *.splines.json file in a new window.", args: 0, run: (a) => a.openFile() },
   { name: "File.Save", usage: "", help: "Save the current window as *.splines.json.", args: 0, run: (a) => a.save() },
+  { name: "File.SaveScript", usage: "", help: "Save the active spline as a script.", args: 0, run: (a) => a.saveScript() },
   { name: "Script.Run", usage: "", help: "Pick a script file and run it.", args: 0, run: (a) => a.openScript() },
   { name: "Ship.Fly", usage: "", help: "Start the ship on the active spline.", args: 0, run: (a) => a.fly() },
   { name: "Ship.SetSpeed", usage: "n", help: "Speed in pixels per second.", args: 1, run: (a, [n]) => a.setSpeed(num(n)) },
