@@ -116,6 +116,8 @@ Open the artifact in the Claude desktop app and choose "Install as app" in its m
 
 ## Controls
 
+The toolbar is grouped into the panels Fenster, Datei, Spline, Bearbeiten, Schiff and Ansicht.
+
 | Action | Input |
 | --- | --- |
 | Add a point | click on empty space |

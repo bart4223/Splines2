@@ -15,11 +15,19 @@
   html, body { height: 100%; margin: 0; }
   body { display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 14px system-ui, sans-serif; overflow: hidden; }
   button, select { font: inherit; padding: 3px 8px; }
+  #bSpline, #bUndo, #bRedo { min-width: 34px; }
   button:disabled { opacity: .45; }
-  header { display: flex; flex-wrap: wrap; gap: 7px 9px; align-items: center; padding: 9px 14px; background: var(--bar); color: #fff; }
-  header h1 { margin: 0 8px 0 0; font-size: 19px; }
-  header input[type=number] { width: 72px; font: inherit; }
-  header label { display: flex; gap: 6px; align-items: center; }
+  header { display: flex; flex-wrap: wrap; gap: 7px; align-items: stretch; padding: 8px; background: var(--bar); color: #fff; }
+  /* The window already carries the name; the heading stays for screen readers. */
+  header h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .panel { display: flex; flex-direction: column; gap: 5px; padding: 4px 7px 7px; border: 1px solid rgba(255,255,255,.28); border-radius: 6px; background: rgba(255,255,255,.08); }
+  .panel h2 { margin: 0; font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
+  .line { display: flex; gap: 6px; align-items: center; min-height: 27px; }
+  .line > button:only-child { flex: 1; }
+  /* On narrower screens the panels wrap; without headings they take less height. */
+  @media (max-width: 1200px) { .panel h2 { display: none; } .panel { padding-top: 7px; } }
+  header input[type=number] { width: 66px; font: inherit; }
+  header label { display: flex; gap: 5px; align-items: center; white-space: nowrap; }
   #desk { position: relative; flex: 1; min-height: 0; overflow: hidden; }
   .win { position: absolute; display: flex; flex-direction: column; min-width: 240px; min-height: 180px; overflow: hidden; resize: both; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 2px 8px rgba(0,0,0,.3); padding-bottom: 12px; }
   .win.active { outline: 2px solid var(--curve); }
@@ -43,7 +51,8 @@
   @media (prefers-color-scheme: dark) {
     :root.modern { --bg:#111216; --bar:#1b1d23; --panel:#1b1d23; --head:#23262d; --ink:#e8e9ed; --line:#343741; --curve:#5e9bff; }
   }
-  .modern header { color: var(--ink); border-bottom: 1px solid var(--line); }
+  .modern header { color: var(--ink); background: var(--bg); border-bottom: 1px solid var(--line); }
+  .modern .panel { background: var(--panel); border-color: var(--line); border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
   .modern button, .modern select, .modern input[type=number] { color: var(--ink); background: var(--head); border: 1px solid var(--line); border-radius: 8px; padding: 4px 11px; }
   .modern button:hover:enabled { border-color: var(--curve); }
   .modern input[type=checkbox] { accent-color: var(--curve); }
@@ -55,28 +64,36 @@
 <body>
 <header>
   <h1>Splines</h1>
-  <button id="bWindow" type="button">Neues Fenster</button>
-  <button id="bArrange" type="button" title="Alle Fenster nebeneinander legen">Anordnen</button>
-  <button id="bOpen" type="button" title="Cmd+O">Öffnen …</button>
-  <button id="bSave" type="button" title="Cmd+S">Speichern</button>
-  <button id="bScript" type="button">Skript …</button>
-  <button id="bSaveScript" type="button" title="Aktiven Spline als Skript speichern">Als Skript</button>
-  <input id="fileOpen" type="file" accept=".json" multiple hidden>
-  <input id="fileScript" type="file" accept=".txt" hidden>
-  <label>Neu als <select id="sType"><option value="CatmullRom">Catmull-Rom</option><option value="Bezier">Bézier</option><option value="BSpline">B-Spline</option><option value="Natural">Natürlich</option></select></label>
-  <button id="bSpline" type="button">Neuer Spline</button>
-  <label>Aktiv <select id="sSpline"></select></label>
-  <label>Typ <select id="sActiveType"><option value="CatmullRom">Catmull-Rom</option><option value="Bezier">Bézier</option><option value="BSpline">B-Spline</option><option value="Natural">Natürlich</option></select></label>
-  <label><input id="cOverlay" type="checkbox"> Vergleich</label>
-  <label><input id="cClosed" type="checkbox"> geschlossen</label>
-  <button id="bDelete" type="button">Punkt löschen</button>
-  <button id="bUndo" type="button" title="Cmd+Z">Rückgängig</button>
-  <button id="bRedo" type="button" title="Umschalt+Cmd+Z">Wiederholen</button>
-  <label>Beispiel <select id="sSample"><option value="">wählen …</option><option value="Circle">Kreis</option><option value="Eight">Acht</option><option value="Slalom">Slalom</option></select></label>
-  <button id="bFly" type="button">Fliegen</button>
-  <label>Tempo <input id="iSpeed" type="number" min="1" max="2000" step="10" value="150"> px/s</label>
-  <button id="bConsole" type="button">Konsole</button>
-  <label><input id="cModern" type="checkbox"> Modern look</label>
+  <section class="panel" aria-label="Fenster">
+    <h2>Fenster</h2>
+      <div class="line"><button id="bWindow" type="button" title="Neues Fenster">Neu</button></div>
+      <div class="line"><button id="bArrange" type="button" title="Alle Fenster nebeneinander legen">Anordnen</button></div>
+  </section>
+  <section class="panel" aria-label="Datei">
+    <h2>Datei</h2>
+      <div class="line"><button id="bOpen" type="button" title="Cmd+O">Öffnen …</button><button id="bSave" type="button" title="Cmd+S">Speichern</button></div>
+      <div class="line"><button id="bScript" type="button">Skript …</button><button id="bSaveScript" type="button" title="Aktiven Spline als Skript speichern">Als Skript</button><input id="fileOpen" type="file" accept=".json" multiple hidden><input id="fileScript" type="file" accept=".txt" hidden></div>
+  </section>
+  <section class="panel" aria-label="Spline">
+    <h2>Spline</h2>
+      <div class="line"><label>Neu als <select id="sType"><option value="CatmullRom">Catmull-Rom</option><option value="Bezier">Bézier</option><option value="BSpline">B-Spline</option><option value="Natural">Natürlich</option></select></label><button id="bSpline" type="button" title="Neuer Spline" aria-label="Neuer Spline">+</button><select id="sSample" aria-label="Beispiel"><option value="">Beispiel …</option><option value="Circle">Kreis</option><option value="Eight">Acht</option><option value="Slalom">Slalom</option></select></div>
+      <div class="line"><label>Aktiv <select id="sSpline"></select></label><label>Typ <select id="sActiveType"><option value="CatmullRom">Catmull-Rom</option><option value="Bezier">Bézier</option><option value="BSpline">B-Spline</option><option value="Natural">Natürlich</option></select></label><label><input id="cClosed" type="checkbox"> geschlossen</label></div>
+  </section>
+  <section class="panel" aria-label="Bearbeiten">
+    <h2>Bearbeiten</h2>
+      <div class="line"><button id="bUndo" type="button" title="Rückgängig (Cmd+Z)" aria-label="Rückgängig">↶</button><button id="bRedo" type="button" title="Wiederholen (Umschalt+Cmd+Z)" aria-label="Wiederholen">↷</button></div>
+      <div class="line"><button id="bDelete" type="button">Punkt löschen</button></div>
+  </section>
+  <section class="panel" aria-label="Schiff">
+    <h2>Schiff</h2>
+      <div class="line"><button id="bFly" type="button">Fliegen</button></div>
+      <div class="line"><label>Tempo <input id="iSpeed" type="number" min="1" max="2000" step="10" value="150"> px/s</label></div>
+  </section>
+  <section class="panel" aria-label="Ansicht">
+    <h2>Ansicht</h2>
+      <div class="line"><label><input id="cOverlay" type="checkbox"> Vergleich</label><button id="bConsole" type="button">Konsole</button></div>
+      <div class="line"><label><input id="cModern" type="checkbox"> Modern look</label></div>
+  </section>
 </header>
 <main id="desk"></main>
 <div id="status" role="status"></div>
