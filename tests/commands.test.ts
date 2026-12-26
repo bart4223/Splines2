@@ -6,7 +6,7 @@ function fakeApp() {
   const history = new d.History();
   const app: d.App = { history: () => history, newWindow: () => "new", selectWindow: (n) => `window ${n}`, clearLog: () => {}, arrangeWindows: () => "arranged", fly: () => "fly", stop: () => "stop",
     setSpeed: (n) => `speed ${d.checkSpeed(n)}`, save: () => "save", openFile: () => "open", openScript: () => "script", saveScript: () => "saveScript",
-    setOverlay: (on) => `overlay ${on}`, setShowPath: (on) => `path ${on}`, setModern: (on) => `modern ${on}` };
+    setOverlay: (on) => `overlay ${on}`, setShowPath: (on) => `path ${on}`, setAxes: (on) => `axes ${on}`, setStars: (on) => `stars ${on}`, setModern: (on) => `modern ${on}` };
   return { app, history };
 }
 

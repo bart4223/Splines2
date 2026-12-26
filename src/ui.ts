@@ -18,6 +18,8 @@ type Win = {
   /** The document as it was last loaded or saved; anything else is lost on closing. */
   saved: c.Doc;
   overlay: boolean;
+  axes: boolean;
+  stars: boolean;
   /** Whether the splines stay visible while the ship flies. */
   showPath: boolean;
   view: c.View;
@@ -96,6 +98,45 @@ function fitView(w: Win): void {
   w.view = c.fit(all, w.canvas.clientWidth, w.canvas.clientHeight);
 }
 
+/** Stars stay where they are on screen, whatever the view is. */
+function drawStars(g: CanvasRenderingContext2D, width: number, height: number): void {
+  g.fillStyle = "#fff";
+  for (const s of c.stars(width, height)) {
+    g.globalAlpha = s.light;
+    g.fillRect(s.x, s.y, s.size, s.size);
+  }
+  g.globalAlpha = 1;
+}
+
+/** Grid with numbers at the top and left edge. The origin is top left and y grows downwards. */
+function drawAxes(g: CanvasRenderingContext2D, view: c.View, color: (name: string) => string, width: number, height: number): void {
+  const { scale, dx, dy } = view;
+  g.lineWidth = 1;
+  g.font = "10px system-ui, sans-serif";
+  g.fillStyle = color("--ink");
+  const line = (x1: number, y1: number, x2: number, y2: number, value: number) => {
+    g.strokeStyle = color(value === 0 ? "--ink" : "--line");
+    g.globalAlpha = value === 0 ? 0.7 : 0.55;
+    g.beginPath();
+    g.moveTo(x1, y1);
+    g.lineTo(x2, y2);
+    g.stroke();
+    g.globalAlpha = 0.75;
+  };
+  for (const v of c.gridLines(width, scale, dx).values) {
+    const x = Math.round(v * scale + dx) + 0.5;
+    line(x, 0, x, height, v);
+    g.fillText(String(v), x + 3, 11);
+  }
+  for (const v of c.gridLines(height, scale, dy).values) {
+    const y = Math.round(v * scale + dy) + 0.5;
+    line(0, y, width, y, v);
+    // The top left corner already carries the number of the vertical line.
+    if (y > 20) g.fillText(String(v), 3, y - 3);
+  }
+  g.globalAlpha = 1;
+}
+
 const say = (text: string) => { $("status").textContent = text; };
 const shown = (w: Win) => w.drag?.preview ?? w.history.doc;
 const activeOf = (doc: c.Doc) => (doc.active === null ? undefined : c.findSpline(doc, doc.active));
@@ -115,12 +156,22 @@ function draw(w: Win): void {
   const g = cv.getContext("2d")!;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, width, height);
+  if (w.stars) drawStars(g, width, height);
   // From here on in document coordinates; k keeps lines, points and labels at their size on screen.
   const { scale: k, dx, dy } = w.view;
   g.translate(dx, dy);
   g.scale(k, k);
-  const css = getComputedStyle(document.documentElement);
+  // A starry sky is dark in every theme, so the canvas brings its own colours.
+  w.canvas.classList.toggle("sky", w.stars);
+  const css = getComputedStyle(w.canvas);
   const color = (name: string) => css.getPropertyValue(name).trim();
+  // Screen coordinates are wanted here, the view transform is already set.
+  if (w.axes) {
+    g.save();
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawAxes(g, w.view, color, width, height);
+    g.restore();
+  }
   const doc = shown(w);
 
   for (const s of pathHidden(w) ? [] : doc.splines) {
@@ -228,6 +279,8 @@ function syncToolbar(): void {
   $<HTMLButtonElement>("bSaveScript").disabled = !s;
   $<HTMLInputElement>("cOverlay").checked = !!active?.overlay;
   $<HTMLInputElement>("cPath").checked = active?.showPath ?? true;
+  $<HTMLInputElement>("cAxes").checked = !!active?.axes;
+  $<HTMLInputElement>("cStars").checked = !!active?.stars;
   $<HTMLButtonElement>("bDelete").disabled = !s?.points.some((p) => p.id === active?.selected);
   $<HTMLButtonElement>("bUndo").disabled = !active?.history.canUndo;
   $<HTMLButtonElement>("bRedo").disabled = !active?.history.canRedo;
@@ -336,7 +389,7 @@ function openWindow(doc: c.Doc = c.emptyDoc(), name: string | null = null): Win 
   el.innerHTML = `<div class="wh"><b></b><button type="button" title="Fenster schließen">×</button></div><canvas></canvas>`;
   const head = el.querySelector<HTMLElement>(".wh")!;
   const close = head.querySelector("button")!;
-  const w: Win = { no, el, canvas: el.querySelector("canvas")!, title: head.querySelector("b")!, history: new c.History(doc), selected: null, drag: null, ships: [], speed: c.DEFAULT_SPEED, name, saved: doc, overlay: false, showPath: true, view: c.IDENTITY, fitted: false };
+  const w: Win = { no, el, canvas: el.querySelector("canvas")!, title: head.querySelector("b")!, history: new c.History(doc), selected: null, drag: null, ships: [], speed: c.DEFAULT_SPEED, name, saved: doc, overlay: false, axes: false, stars: false, showPath: true, view: c.IDENTITY, fitted: false };
   wins.push(w);
   desk.append(el);
   el.addEventListener("pointerdown", () => focus(w));
@@ -509,6 +562,14 @@ const app: c.App = {
     (active ?? openWindow()).showPath = on;
     return on ? "Splines stay visible in flight." : "Splines are hidden in flight.";
   },
+  setAxes: (on) => {
+    (active ?? openWindow()).axes = on;
+    return `Coordinate system ${on ? "on" : "off"}.`;
+  },
+  setStars: (on) => {
+    (active ?? openWindow()).stars = on;
+    return `Starry sky ${on ? "on" : "off"}.`;
+  },
   setOverlay: (on) => {
     (active ?? openWindow()).overlay = on;
     return `Comparison ${on ? "on" : "off"}.`;
@@ -622,6 +683,8 @@ $("sSample").addEventListener("change", () => {
 });
 $("sActiveType").addEventListener("change", () => run(`Spline.SetType ${$<HTMLSelectElement>("sActiveType").value}`));
 $("cPath").addEventListener("change", () => run(`Window.ShowSpline ${$<HTMLInputElement>("cPath").checked ? "On" : "Off"}`));
+$("cAxes").addEventListener("change", () => run(`Window.Axes ${$<HTMLInputElement>("cAxes").checked ? "On" : "Off"}`));
+$("cStars").addEventListener("change", () => run(`Window.Stars ${$<HTMLInputElement>("cStars").checked ? "On" : "Off"}`));
 $("cOverlay").addEventListener("change", () => run(`Window.Overlay ${$<HTMLInputElement>("cOverlay").checked ? "On" : "Off"}`));
 $("cModern").addEventListener("change", () => run(`Application.ModernLook ${$<HTMLInputElement>("cModern").checked ? "On" : "Off"}`));
 $("bOpen").addEventListener("click", () => run("File.Open"));
@@ -730,6 +793,8 @@ function icon(): string {
       item("Fenster anordnen", "Window.Arrange", "CmdOrCtrl+9"),
       { label: "Konsole ein/aus", accelerator: "CmdOrCtrl+Shift+R", click: toggleConsole },
       { label: "Bahn im Flug ein/aus", click: () => run(`Window.ShowSpline ${active?.showPath === false ? "On" : "Off"}`) },
+      { label: "Koordinatensystem ein/aus", click: () => run(`Window.Axes ${active?.axes ? "Off" : "On"}`) },
+      { label: "Sternenhimmel ein/aus", click: () => run(`Window.Stars ${active?.stars ? "Off" : "On"}`) },
       { label: "Vergleich ein/aus", click: () => run(`Window.Overlay ${active?.overlay ? "Off" : "On"}`) },
       { label: "Modern look ein/aus", click: () => run(`Application.ModernLook ${$<HTMLInputElement>("cModern").checked ? "Off" : "On"}`) },
     ] },

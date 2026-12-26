@@ -24,6 +24,8 @@ export type App = {
   saveScript(): string;
   setOverlay(on: boolean): string;
   setShowPath(on: boolean): string;
+  setAxes(on: boolean): string;
+  setStars(on: boolean): string;
   setModern(on: boolean): string;
 };
 
@@ -134,6 +136,10 @@ export const COMMANDS: readonly Command[] = [
     } },
   { name: "Window.Arrange", usage: "", help: "Tile all windows over the free area.", args: 0, run: (a) => a.arrangeWindows() },
   { name: "Window.New", usage: "", help: "Open a new window.", args: 0, run: (a) => a.newWindow() },
+  { name: "Window.Axes", usage: "on|off", help: "Show the coordinate system.", args: 1, choices: ["On", "Off"],
+    run: (a, [v]) => a.setAxes(onOff(v)) },
+  { name: "Window.Stars", usage: "on|off", help: "Show a starry sky.", args: 1, choices: ["On", "Off"],
+    run: (a, [v]) => a.setStars(onOff(v)) },
   { name: "Window.Overlay", usage: "on|off", help: "Show the active points with all curve types.", args: 1, choices: ["On", "Off"],
     run: (a, [v]) => a.setOverlay(onOff(v)) },
   { name: "Window.ShowSpline", usage: "on|off", help: "Show or hide the splines while the ship flies.", args: 1, choices: ["On", "Off"],

@@ -84,6 +84,8 @@ The commands follow the notation of Grids. A script is a text file with the same
 | `Spline.SetType BSpline` | change the curve type: CatmullRom, Bezier, BSpline, Natural | 3 |
 | `Window.Arrange` | tile all windows over the free area (button "Anordnen", Cmd+9 in the Mac app) | 3 |
 | `Window.ShowSpline Off` | hide the splines while the ship flies (checkbox "Bahn") | 3 |
+| `Window.Axes On` | coordinate system with grid (checkbox "Achsen"); origin top left, y grows downwards | 3 |
+| `Window.Stars On` | starry sky behind the splines (checkbox "Sterne") | 3 |
 | `Window.Overlay On` | show the active points with all curve types | 3 |
 | `File.Save`, `File.Open` | save the window, open a file in a new window | 3 |
 | `Script.Run` | pick a script file and run it | 3 |
@@ -180,6 +182,7 @@ The user interface is in German.
 | `src/core/ship.ts`, `samples.ts` | flight state and sample paths |
 | `src/core/document.ts` | domain model, changes and undo history |
 | `src/core/arrange.ts` | tiling of the windows and fitting their content |
+| `src/core/backdrop.ts` | grid lines and stars |
 | `src/core/script.ts`, `files.ts` | script runner and file format |
 | `samples/` | sample script |
 | `src/core/commands.ts` | command table, execution, help and proposals |
