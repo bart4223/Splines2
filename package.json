@@ -1,0 +1,17 @@
+{
+  "name": "splines",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Draws splines and lets a small spaceship fly along them",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "tsc --noEmit",
+    "test": "node --test \"tests/*.test.ts\""
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.28.0",
+    "typescript": "^5.6.0"
+  }
+}

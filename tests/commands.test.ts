@@ -1,0 +1,36 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as d from "../src/core/index.ts";
+
+function fakeApp() {
+  const history = new d.History();
+  const app: d.App = { history: () => history, newWindow: () => "new", selectWindow: (n) => `window ${n}`, clearLog: () => {} };
+  return { app, history };
+}
+
+test("commands give the same document as direct calls", () => {
+  const { app, history } = fakeApp();
+  for (const line of ["// sample", "Spline.New Orbit CatmullRom", "spline.addpoint 100 200  // first", "Spline.AddPoint 300 80"]) {
+    assert.ok(d.execute(app, line).ok, line);
+  }
+  const direct = d.addPoint(d.addPoint(d.newSpline(d.emptyDoc(), "Orbit", "catmullrom"), 100, 200), 300, 80);
+  assert.deepEqual(history.doc, direct);
+});
+
+test("errors are reported and change nothing", () => {
+  const { app, history } = fakeApp();
+  for (const line of ["Foo.Bar", "Spline.New only", "Spline.AddPoint a b", "Spline.New x Circle"]) {
+    assert.equal(d.execute(app, line).ok, false, line);
+  }
+  assert.equal(history.canUndo, false);
+});
+
+test("help lists every command", () => {
+  for (const c of d.COMMANDS) assert.ok(d.helpText().includes(c.name));
+});
+
+test("proposals for command names and types", () => {
+  assert.equal(d.propose("spline.addp"), "spline.addpoint".slice(0, 11) + "oint ");
+  assert.equal(d.propose("Spline.New Orbit be"), "Spline.New Orbit bezier");
+  assert.equal(d.propose("xyz"), "");
+});

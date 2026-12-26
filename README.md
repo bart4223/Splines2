@@ -2,7 +2,7 @@
 
 Splines is a spline lab: draw curves, calculate them and let a small spaceship fly along them. It is a new design in TypeScript, built as an installable artifact app like Grids.
 
-Status: Phase 0 is waiting for approval. There is no runnable code yet. See [ToDo.md](ToDo.md).
+Status: Phase 1 (drawing) is ready for testing. Open `dist/Splines.html` in a browser. See [ToDo.md](ToDo.md).
 
 ## Starting point
 
@@ -20,7 +20,9 @@ A `SplineInterpolator` describes how speed changes between 0 and 1, not a path t
 
 The ship graphic is `id_1.png` (32 × 32 pixels) from [Asteroids](https://github.com/bart4223/Asteroids).
 
-## Features (planned)
+## Features
+
+Drawing, windows and console work since Phase 1. Calculating length and flying follow in Phase 2.
 
 - **Draw:** add, move and delete control points; the curve follows immediately. Open and closed paths.
 - **Calculate:** position, tangent and length. Catmull-Rom and Bézier first, then B-spline and natural cubic spline.
@@ -69,11 +71,26 @@ The commands follow the notation of Grids. A script is a text file with the same
 | `Spline.MovePoint 2 320 100` | move the second point | 1 |
 | `Spline.DeletePoint 3` | delete the third point | 1 |
 | `Spline.Close`, `Spline.Open` | close or open the path | 1 |
-| `Application.Help` | list all commands | 1 |
+| `Spline.Select Orbit`, `Spline.Delete`, `Spline.List` | choose, delete or list splines | 1 |
+| `Spline.SetHandle 1 60 -50` | set a Bézier handle | 1 |
+| `Edit.Undo`, `Edit.Redo` | undo or redo | 1 |
+| `Window.New`, `Window.Select 2` | open or choose a window | 1 |
+| `Application.Help`, `Application.Clear` | list all commands, clear the console | 1 |
 | `Spline.Length` | print the length | 2 |
 | `Ship.SetSpeed 150` | set the speed | 2 |
 | `Ship.Fly`, `Ship.Stop` | start or stop the flight | 2 |
 | `Spline.SetType BSpline` | change the curve type | 3 |
+
+Tab or the right arrow takes the grey proposal, arrow up and down walk through the history. Several pasted lines run one after the other.
+
+## Controls
+
+| Action | Input |
+| --- | --- |
+| Add a point | click on empty space |
+| Move a point or Bézier handle | drag |
+| Delete the selected point | Delete or Backspace |
+| Undo / redo | Cmd+Z / Shift+Cmd+Z (Ctrl works too) |
 
 ## Roadmap
 
@@ -102,25 +119,25 @@ As in Grids: a file picker to open and a download to save. This needs no full fi
 - **Changing the type:** a B-spline does not pass through the control points and Bézier needs handles, so the path changes its shape.
 - **Installed app:** saving by download is tested at the start of Phase 3.
 
-## Build (planned)
+## Build
 
-Requires Node.js.
+Requires Node.js 22.18 or newer (the tests run TypeScript directly).
 
 ```sh
 npm install
 npm run build   # creates dist/Splines.html
 npm run check   # type check
-npm test        # build and run the core tests
+npm test        # run the core tests
 ```
 
 The user interface is in German.
 
-## Project structure (planned)
+## Project structure
 
 | Path | Content |
 | --- | --- |
-| `src/core.ts` | domain model, geometry and commands, no DOM |
-| `src/files.ts` | JSON format |
-| `src/script.ts` | script parser and interpreter, no DOM |
+| `src/core/geometry.ts` | Catmull-Rom and Bézier as cubic segments |
+| `src/core/document.ts` | domain model, changes and undo history |
+| `src/core/commands.ts` | command table, execution, help and proposals |
 | `src/ui.ts`, `src/page.html` | user interface |
-| `test/` | tests for the core and file format |
+| `tests/` | tests for the core |
