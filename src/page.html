@@ -23,7 +23,7 @@
   .panel { display: flex; flex-direction: column; gap: 5px; padding: 4px 7px 7px; border: 1px solid rgba(255,255,255,.28); border-radius: 6px; background: rgba(255,255,255,.08); }
   .panel h2 { margin: 0; font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
   .line { display: flex; gap: 6px; align-items: center; min-height: 27px; }
-  .line > button:only-child { flex: 1; }
+  .line > button:only-child, #bFly { flex: 1; }
   /* On narrower screens the panels wrap; without headings they take less height. */
   @media (max-width: 1200px) { .panel h2 { display: none; } .panel { padding-top: 7px; } }
   header input[type=number] { width: 66px; font: inherit; }
@@ -86,7 +86,7 @@
   </section>
   <section class="panel" aria-label="Schiff">
     <h2>Schiff</h2>
-      <div class="line"><button id="bFly" type="button">Fliegen</button></div>
+      <div class="line"><button id="bFly" type="button">Fliegen</button><label title="Spline während des Flugs anzeigen"><input id="cPath" type="checkbox" checked> Bahn</label></div>
       <div class="line"><label>Tempo <input id="iSpeed" type="number" min="1" max="2000" step="10" value="150"> px/s</label></div>
   </section>
   <section class="panel" aria-label="Ansicht">

@@ -18,6 +18,8 @@ type Win = {
   /** The document as it was last loaded or saved; anything else is lost on closing. */
   saved: c.Doc;
   overlay: boolean;
+  /** Whether the splines stay visible while the ship flies. */
+  showPath: boolean;
   view: c.View;
   /** Set by arranging: the view then follows the size of the window. */
   fitted: boolean;
@@ -98,6 +100,9 @@ const say = (text: string) => { $("status").textContent = text; };
 const shown = (w: Win) => w.drag?.preview ?? w.history.doc;
 const activeOf = (doc: c.Doc) => (doc.active === null ? undefined : c.findSpline(doc, doc.active));
 
+/** During a flight without splines only the ship is drawn, and the mouse changes nothing. */
+const pathHidden = (w: Win) => !w.showPath && w.ships.some((s) => s.flying);
+
 function draw(w: Win): void {
   const cv = w.canvas;
   const dpr = window.devicePixelRatio || 1;
@@ -118,7 +123,7 @@ function draw(w: Win): void {
   const color = (name: string) => css.getPropertyValue(name).trim();
   const doc = shown(w);
 
-  for (const s of doc.splines) {
+  for (const s of pathHidden(w) ? [] : doc.splines) {
     const on = s.name === doc.active;
     const { curve } = pathOf(s);
     g.globalAlpha = on ? 1 : 0.45;
@@ -222,6 +227,7 @@ function syncToolbar(): void {
   if (s) type.value = c.TYPE_NAMES[s.type];
   $<HTMLButtonElement>("bSaveScript").disabled = !s;
   $<HTMLInputElement>("cOverlay").checked = !!active?.overlay;
+  $<HTMLInputElement>("cPath").checked = active?.showPath ?? true;
   $<HTMLButtonElement>("bDelete").disabled = !s?.points.some((p) => p.id === active?.selected);
   $<HTMLButtonElement>("bUndo").disabled = !active?.history.canUndo;
   $<HTMLButtonElement>("bRedo").disabled = !active?.history.canRedo;
@@ -266,6 +272,7 @@ const local = (w: Win, e: PointerEvent): c.Vec => {
 function pointerDown(w: Win, e: PointerEvent): void {
   if (e.button !== 0) return;
   focus(w);
+  if (pathHidden(w)) return say("Die Bahn ist ausgeblendet. Zum Bearbeiten stoppen oder die Bahn einblenden.");
   const at = local(w, e);
   const doc = w.history.doc;
   const s = activeOf(doc);
@@ -329,7 +336,7 @@ function openWindow(doc: c.Doc = c.emptyDoc(), name: string | null = null): Win 
   el.innerHTML = `<div class="wh"><b></b><button type="button" title="Fenster schließen">×</button></div><canvas></canvas>`;
   const head = el.querySelector<HTMLElement>(".wh")!;
   const close = head.querySelector("button")!;
-  const w: Win = { no, el, canvas: el.querySelector("canvas")!, title: head.querySelector("b")!, history: new c.History(doc), selected: null, drag: null, ships: [], speed: c.DEFAULT_SPEED, name, saved: doc, overlay: false, view: c.IDENTITY, fitted: false };
+  const w: Win = { no, el, canvas: el.querySelector("canvas")!, title: head.querySelector("b")!, history: new c.History(doc), selected: null, drag: null, ships: [], speed: c.DEFAULT_SPEED, name, saved: doc, overlay: false, showPath: true, view: c.IDENTITY, fitted: false };
   wins.push(w);
   desk.append(el);
   el.addEventListener("pointerdown", () => focus(w));
@@ -498,6 +505,10 @@ const app: c.App = {
     $<HTMLInputElement>("fileScript").click();
     return "";
   },
+  setShowPath: (on) => {
+    (active ?? openWindow()).showPath = on;
+    return on ? "Splines stay visible in flight." : "Splines are hidden in flight.";
+  },
   setOverlay: (on) => {
     (active ?? openWindow()).overlay = on;
     return `Comparison ${on ? "on" : "off"}.`;
@@ -610,6 +621,7 @@ $("sSample").addEventListener("change", () => {
   select.value = "";
 });
 $("sActiveType").addEventListener("change", () => run(`Spline.SetType ${$<HTMLSelectElement>("sActiveType").value}`));
+$("cPath").addEventListener("change", () => run(`Window.ShowSpline ${$<HTMLInputElement>("cPath").checked ? "On" : "Off"}`));
 $("cOverlay").addEventListener("change", () => run(`Window.Overlay ${$<HTMLInputElement>("cOverlay").checked ? "On" : "Off"}`));
 $("cModern").addEventListener("change", () => run(`Application.ModernLook ${$<HTMLInputElement>("cModern").checked ? "On" : "Off"}`));
 $("bOpen").addEventListener("click", () => run("File.Open"));
@@ -627,7 +639,7 @@ $("bSpline").addEventListener("click", () => {
 $("sSpline").addEventListener("change", () => run(`Spline.Select ${$<HTMLSelectElement>("sSpline").value}`));
 $("cClosed").addEventListener("change", () => run($<HTMLInputElement>("cClosed").checked ? "Spline.Close" : "Spline.Open"));
 function deleteSelected(): void {
-  if (!active) return;
+  if (!active || pathHidden(active)) return;
   const n = (activeOf(active.history.doc)?.points.findIndex((p) => p.id === active!.selected) ?? -1) + 1;
   if (n > 0) run(`Spline.DeletePoint ${n}`);
 }
@@ -717,6 +729,7 @@ function icon(): string {
     { label: "Ansicht", submenu: [
       item("Fenster anordnen", "Window.Arrange", "CmdOrCtrl+9"),
       { label: "Konsole ein/aus", accelerator: "CmdOrCtrl+Shift+R", click: toggleConsole },
+      { label: "Bahn im Flug ein/aus", click: () => run(`Window.ShowSpline ${active?.showPath === false ? "On" : "Off"}`) },
       { label: "Vergleich ein/aus", click: () => run(`Window.Overlay ${active?.overlay ? "Off" : "On"}`) },
       { label: "Modern look ein/aus", click: () => run(`Application.ModernLook ${$<HTMLInputElement>("cModern").checked ? "Off" : "On"}`) },
     ] },

@@ -52,6 +52,7 @@ Status as of 2026-12-26: Phases 1 and 2 done, Phase 3 delivered, waiting for tes
 - [x] Menu and Dock icon for the Mac app
 - [x] Arrange windows as in Curves (`Window.Arrange`)
 - [x] Toolbar grouped into panels
+- [x] Hide the splines while the ship flies (`Window.ShowSpline`)
 - [ ] Install as Mac app and verify (Bart4223)
 - [ ] Tested by Bart4223
 

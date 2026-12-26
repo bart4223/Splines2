@@ -23,7 +23,7 @@
   .panel { display: flex; flex-direction: column; gap: 5px; padding: 4px 7px 7px; border: 1px solid rgba(255,255,255,.28); border-radius: 6px; background: rgba(255,255,255,.08); }
   .panel h2 { margin: 0; font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
   .line { display: flex; gap: 6px; align-items: center; min-height: 27px; }
-  .line > button:only-child { flex: 1; }
+  .line > button:only-child, #bFly { flex: 1; }
   /* On narrower screens the panels wrap; without headings they take less height. */
   @media (max-width: 1200px) { .panel h2 { display: none; } .panel { padding-top: 7px; } }
   header input[type=number] { width: 66px; font: inherit; }
@@ -86,7 +86,7 @@
   </section>
   <section class="panel" aria-label="Schiff">
     <h2>Schiff</h2>
-      <div class="line"><button id="bFly" type="button">Fliegen</button></div>
+      <div class="line"><button id="bFly" type="button">Fliegen</button><label title="Spline während des Flugs anzeigen"><input id="cPath" type="checkbox" checked> Bahn</label></div>
       <div class="line"><label>Tempo <input id="iSpeed" type="number" min="1" max="2000" step="10" value="150"> px/s</label></div>
   </section>
   <section class="panel" aria-label="Ansicht">
@@ -594,6 +594,14 @@
       run: (a, [v]) => a.setOverlay(onOff(v))
     },
     {
+      name: "Window.ShowSpline",
+      usage: "on|off",
+      help: "Show or hide the splines while the ship flies.",
+      args: 1,
+      choices: ["On", "Off"],
+      run: (a, [v]) => a.setShowPath(onOff(v))
+    },
+    {
       name: "Window.Select",
       usage: "n",
       help: "Make window n the current one.",
@@ -805,6 +813,7 @@
   };
   var shown = (w) => w.drag?.preview ?? w.history.doc;
   var activeOf = (doc) => doc.active === null ? void 0 : findSpline(doc, doc.active);
+  var pathHidden = (w) => !w.showPath && w.ships.some((s) => s.flying);
   function draw(w) {
     const cv = w.canvas;
     const dpr = window.devicePixelRatio || 1;
@@ -823,7 +832,7 @@
     const css = getComputedStyle(document.documentElement);
     const color = (name) => css.getPropertyValue(name).trim();
     const doc = shown(w);
-    for (const s of doc.splines) {
+    for (const s of pathHidden(w) ? [] : doc.splines) {
       const on = s.name === doc.active;
       const { curve } = pathOf(s);
       g.globalAlpha = on ? 1 : 0.45;
@@ -920,6 +929,7 @@
     if (s) type.value = TYPE_NAMES[s.type];
     $("bSaveScript").disabled = !s;
     $("cOverlay").checked = !!active?.overlay;
+    $("cPath").checked = active?.showPath ?? true;
     $("bDelete").disabled = !s?.points.some((p) => p.id === active?.selected);
     $("bUndo").disabled = !active?.history.canUndo;
     $("bRedo").disabled = !active?.history.canRedo;
@@ -958,6 +968,7 @@
   function pointerDown(w, e) {
     if (e.button !== 0) return;
     focus(w);
+    if (pathHidden(w)) return say("Die Bahn ist ausgeblendet. Zum Bearbeiten stoppen oder die Bahn einblenden.");
     const at = local(w, e);
     const doc = w.history.doc;
     const s = activeOf(doc);
@@ -1017,7 +1028,7 @@
     el.innerHTML = `<div class="wh"><b></b><button type="button" title="Fenster schließen">×</button></div><canvas></canvas>`;
     const head = el.querySelector(".wh");
     const close = head.querySelector("button");
-    const w = { no, el, canvas: el.querySelector("canvas"), title: head.querySelector("b"), history: new History(doc), selected: null, drag: null, ships: [], speed: DEFAULT_SPEED, name, saved: doc, overlay: false, view: IDENTITY, fitted: false };
+    const w = { no, el, canvas: el.querySelector("canvas"), title: head.querySelector("b"), history: new History(doc), selected: null, drag: null, ships: [], speed: DEFAULT_SPEED, name, saved: doc, overlay: false, showPath: true, view: IDENTITY, fitted: false };
     wins.push(w);
     desk.append(el);
     el.addEventListener("pointerdown", () => focus(w));
@@ -1173,6 +1184,10 @@
       $("fileScript").click();
       return "";
     },
+    setShowPath: (on) => {
+      (active ?? openWindow()).showPath = on;
+      return on ? "Splines stay visible in flight." : "Splines are hidden in flight.";
+    },
     setOverlay: (on) => {
       (active ?? openWindow()).overlay = on;
       return `Comparison ${on ? "on" : "off"}.`;
@@ -1282,6 +1297,7 @@
     select.value = "";
   });
   $("sActiveType").addEventListener("change", () => run(`Spline.SetType ${$("sActiveType").value}`));
+  $("cPath").addEventListener("change", () => run(`Window.ShowSpline ${$("cPath").checked ? "On" : "Off"}`));
   $("cOverlay").addEventListener("change", () => run(`Window.Overlay ${$("cOverlay").checked ? "On" : "Off"}`));
   $("cModern").addEventListener("change", () => run(`Application.ModernLook ${$("cModern").checked ? "On" : "Off"}`));
   $("bOpen").addEventListener("click", () => run("File.Open"));
@@ -1299,7 +1315,7 @@
   $("sSpline").addEventListener("change", () => run(`Spline.Select ${$("sSpline").value}`));
   $("cClosed").addEventListener("change", () => run($("cClosed").checked ? "Spline.Close" : "Spline.Open"));
   function deleteSelected() {
-    if (!active) return;
+    if (!active || pathHidden(active)) return;
     const n = (activeOf(active.history.doc)?.points.findIndex((p) => p.id === active.selected) ?? -1) + 1;
     if (n > 0) run(`Spline.DeletePoint ${n}`);
   }
@@ -1388,6 +1404,7 @@
       { label: "Ansicht", submenu: [
         item("Fenster anordnen", "Window.Arrange", "CmdOrCtrl+9"),
         { label: "Konsole ein/aus", accelerator: "CmdOrCtrl+Shift+R", click: toggleConsole },
+        { label: "Bahn im Flug ein/aus", click: () => run(`Window.ShowSpline ${active?.showPath === false ? "On" : "Off"}`) },
         { label: "Vergleich ein/aus", click: () => run(`Window.Overlay ${active?.overlay ? "Off" : "On"}`) },
         { label: "Modern look ein/aus", click: () => run(`Application.ModernLook ${$("cModern").checked ? "Off" : "On"}`) }
       ] }

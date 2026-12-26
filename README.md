@@ -83,6 +83,7 @@ The commands follow the notation of Grids. A script is a text file with the same
 | `Ship.Fly`, `Ship.Stop` | start or stop the flight | 2 |
 | `Spline.SetType BSpline` | change the curve type: CatmullRom, Bezier, BSpline, Natural | 3 |
 | `Window.Arrange` | tile all windows over the free area (button "Anordnen", Cmd+9 in the Mac app) | 3 |
+| `Window.ShowSpline Off` | hide the splines while the ship flies (checkbox "Bahn") | 3 |
 | `Window.Overlay On` | show the active points with all curve types | 3 |
 | `File.Save`, `File.Open` | save the window, open a file in a new window | 3 |
 | `Script.Run` | pick a script file and run it | 3 |
@@ -128,7 +129,7 @@ The toolbar is grouped into the panels Fenster, Datei, Spline, Bearbeiten, Schif
 | Start / stop the ship | button "Fliegen" / "Stopp" |
 | Speed | field "Tempo", 1 to 2000 pixels per second |
 
-The ship stays on the spline on which it started. At the end of a path it continues at the start. While points are moved it keeps its relative place.
+The ship stays on the spline on which it started. At the end of a path it continues at the start. While points are moved it keeps its relative place. Without the checkbox "Bahn" only the ship is visible during the flight; the mouse changes nothing then, and the splines come back when the ship stops.
 
 ## Roadmap
 

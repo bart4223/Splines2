@@ -6,7 +6,7 @@ function fakeApp() {
   const history = new d.History();
   const app: d.App = { history: () => history, newWindow: () => "new", selectWindow: (n) => `window ${n}`, clearLog: () => {}, arrangeWindows: () => "arranged", fly: () => "fly", stop: () => "stop",
     setSpeed: (n) => `speed ${d.checkSpeed(n)}`, save: () => "save", openFile: () => "open", openScript: () => "script", saveScript: () => "saveScript",
-    setOverlay: (on) => `overlay ${on}`, setModern: (on) => `modern ${on}` };
+    setOverlay: (on) => `overlay ${on}`, setShowPath: (on) => `path ${on}`, setModern: (on) => `modern ${on}` };
   return { app, history };
 }
 
@@ -46,4 +46,10 @@ test("samples, length and ship commands", () => {
   assert.equal(d.execute(app, "Ship.SetSpeed 200").text, "speed 200");
   assert.equal(d.execute(app, "Ship.SetSpeed 0").ok, false);
   assert.equal(d.propose("Spline.Sample sl"), "Spline.Sample slalom");
+});
+
+test("the splines can be switched off for the flight", () => {
+  const { app } = fakeApp();
+  assert.equal(d.execute(app, "Window.ShowSpline Off").text, "path false");
+  assert.equal(d.execute(app, "Window.ShowSpline maybe").ok, false);
 });

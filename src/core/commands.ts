@@ -23,6 +23,7 @@ export type App = {
   openScript(): string;
   saveScript(): string;
   setOverlay(on: boolean): string;
+  setShowPath(on: boolean): string;
   setModern(on: boolean): string;
 };
 
@@ -135,6 +136,8 @@ export const COMMANDS: readonly Command[] = [
   { name: "Window.New", usage: "", help: "Open a new window.", args: 0, run: (a) => a.newWindow() },
   { name: "Window.Overlay", usage: "on|off", help: "Show the active points with all curve types.", args: 1, choices: ["On", "Off"],
     run: (a, [v]) => a.setOverlay(onOff(v)) },
+  { name: "Window.ShowSpline", usage: "on|off", help: "Show or hide the splines while the ship flies.", args: 1, choices: ["On", "Off"],
+    run: (a, [v]) => a.setShowPath(onOff(v)) },
   { name: "Window.Select", usage: "n", help: "Make window n the current one.", args: 1,
     run: (a, [n]) => a.selectWindow(num(n)) },
 ];
