@@ -1,6 +1,6 @@
 # Splines – ToDo
 
-Status as of 2026-12-26: Phases 1 to 3 done, Phase 4 delivered, waiting for test
+Status as of 2026-12-27: Phases 1 to 4 done, Phase 5 (wiki) open
 
 ## Milestones
 
@@ -10,7 +10,7 @@ Status as of 2026-12-26: Phases 1 to 3 done, Phase 4 delivered, waiting for test
 | M1 Draw | Mouse and commands produce the same curve | 1 | ✅ Done |
 | M2 Fly | The ship keeps its speed, even in tight curves | 2 | ✅ Done |
 | M3 Mac app | Paths can be saved, loaded and flown in the installed app | 3 | ✅ Done |
-| M4 Extras | Selected extras work | 4 | 🟡 In test |
+| M4 Extras | Selected extras work | 4 | ✅ Done |
 | M5 Wiki | One GIF per phase | 5 | ⬜ Open |
 
 ## Phase 0 – Preparation ✅
@@ -57,7 +57,7 @@ Status as of 2026-12-26: Phases 1 to 3 done, Phase 4 delivered, waiting for test
 - [x] Install as Mac app and verify (Bart4223)
 - [x] Tested by Bart4223
 
-## Phase 4 – Optional 🟡
+## Phase 4 – Optional ✅
 
 - [x] Several ships (`Ship.Add`, `Ship.Remove`, `Ship.SetSpeedOf`)
 - [x] De Casteljau animation (`Window.Casteljau`)
@@ -70,7 +70,7 @@ Status as of 2026-12-26: Phases 1 to 3 done, Phase 4 delivered, waiting for test
 - [x] Shooting stars in the starry sky
 - [x] `Application.Dark`
 - [x] Animated GIF export (`File.ExportGif`)
-- [ ] Tested by Bart4223
+- [x] Tested by Bart4223
 
 ## Phase 5 – Wiki ⬜
 
