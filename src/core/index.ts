@@ -11,3 +11,4 @@ export * from "./samples.ts";
 export * from "./commands.ts";
 export * from "./script.ts";
 export * from "./files.ts";
+export * from "./gif.ts";

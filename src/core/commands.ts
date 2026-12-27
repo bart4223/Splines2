@@ -33,6 +33,8 @@ export type App = {
   setCasteljau(on: boolean): string;
   setCurvature(on: boolean): string;
   exportPng(): string;
+  /** Without seconds: one lap of the flight. */
+  exportGif(seconds?: number): string;
   exportSvg(): string;
   save(): string;
   openFile(): string;
@@ -108,6 +110,12 @@ export const COMMANDS: readonly Command[] = [
   { name: "File.SaveScript", usage: "", help: "Save the active spline as a script.", args: 0, run: (a) => a.saveScript() },
   { name: "Script.Run", usage: "", help: "Pick a script file and run it.", args: 0, run: (a) => a.openScript() },
   { name: "File.ExportPng", usage: "", help: "Save the current window as a picture.", args: 0, run: (a) => a.exportPng() },
+  { name: "File.ExportGif", usage: "[seconds]", help: "Record the current window as an animated GIF, by default one lap.", args: 1, optional: true,
+    run: (a, [v]) => {
+      const seconds = v === undefined ? undefined : num(v);
+      if (seconds !== undefined && !(seconds >= 0.5 && seconds <= 15)) throw new Error("A GIF can last 0.5 to 15 seconds.");
+      return a.exportGif(seconds);
+    } },
   { name: "File.ExportSvg", usage: "", help: "Save the splines of the current window as SVG.", args: 0, run: (a) => a.exportSvg() },
   { name: "Ship.Add", usage: "", help: "Add a ship on the active spline; its ships keep equal distances.", args: 0, run: (a) => a.addShip() },
   { name: "Ship.Remove", usage: "", help: "Remove the ship added last.", args: 0, run: (a) => a.removeShip() },

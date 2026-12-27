@@ -8,7 +8,7 @@ function fakeApp() {
     setSpeed: (n) => `speed ${d.checkSpeed(n)}`, save: () => "save", openFile: () => "open", openScript: () => "script", saveScript: () => "saveScript",
     addShip: () => "add", removeShip: () => "remove", setSpeedOf: (n, v) => `ship ${n} ${v}`, setProfile: (p) => p,
     setCasteljau: (on) => `casteljau ${on}`, setCurvature: (on) => `curvature ${on}`, exportPng: () => "png", exportSvg: () => "svg",
-    setOverlay: (on) => `overlay ${on}`, setShowPath: (on) => `path ${on}`, setAxes: (on) => `axes ${on}`, setStars: (on) => `stars ${on}`, setModern: (on) => `modern ${on}`, setTheme: (t) => `theme ${t}` };
+    setOverlay: (on) => `overlay ${on}`, setShowPath: (on) => `path ${on}`, setAxes: (on) => `axes ${on}`, setStars: (on) => `stars ${on}`, setModern: (on) => `modern ${on}`, setTheme: (t) => `theme ${t}`, exportGif: (s) => `gif ${s ?? "lap"}` };
   return { app, history };
 }
 

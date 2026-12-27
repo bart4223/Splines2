@@ -82,7 +82,7 @@ function stroke(g: CanvasRenderingContext2D, curve: c.Cubic[]): void {
 }
 
 function drawOverlay(g: CanvasRenderingContext2D, s: c.Spline, color: (name: string) => string, height: number, k: number): void {
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = ratio();
   g.lineWidth = 1.5 / k;
   c.SPLINE_TYPES.forEach((type, i) => {
     g.strokeStyle = g.fillStyle = color(`--t-${type}`);
@@ -114,6 +114,10 @@ function fitView(w: Win): void {
 const stillness = matchMedia("(prefers-reduced-motion: reduce)");
 
 /** Stars stay where they are on screen, whatever the view is. */
+/** Set while a GIF is recorded: the picture then has one pixel per point and its own time. */
+let record: { time: number } | null = null;
+const ratio = () => (record ? 1 : window.devicePixelRatio || 1);
+
 function drawStars(g: CanvasRenderingContext2D, width: number, height: number, seed: number): void {
   g.fillStyle = "#fff";
   for (const s of c.stars(width, height)) {
@@ -121,7 +125,7 @@ function drawStars(g: CanvasRenderingContext2D, width: number, height: number, s
     g.fillRect(s.x, s.y, s.size, s.size);
   }
   g.globalAlpha = 1;
-  const m = stillness.matches ? null : c.meteor(performance.now() / 1000, width, height, seed);
+  const m = stillness.matches ? null : c.meteor(record?.time ?? performance.now() / 1000, width, height, seed);
   if (!m) return;
   const trail = g.createLinearGradient(m.tailX, m.tailY, m.x, m.y);
   trail.addColorStop(0, "rgba(255,255,255,0)");
@@ -266,7 +270,7 @@ const pathHidden = (w: Win) => !w.showPath && w.ships.some((s) => s.flying);
 
 function draw(w: Win): void {
   const cv = w.canvas;
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = ratio();
   const width = cv.clientWidth, height = cv.clientHeight;
   const pw = Math.round(width * dpr), ph = Math.round(height * dpr);
   if (cv.width !== pw || cv.height !== ph) {
@@ -714,6 +718,61 @@ function backgroundOf(w: Win): string {
   return "#fff";
 }
 
+const FRAME_SECONDS = 0.05;
+
+/** One lap of the first flying ship, else one run of the construction, else a short look at the sky. */
+function recordingSeconds(w: Win): number {
+  const doc = w.history.doc;
+  const ship = w.ships.find((x) => x.flying && c.findSpline(doc, x.spline));
+  if (ship) return Math.min(10, Math.max(1, pathOf(c.findSpline(doc, ship.spline)!).table.length / (ship.speed ?? w.speed)));
+  if (constructing(w)) return Math.min(10, pathOf(activeOf(doc)!).curve.length * 2.5);
+  return w.stars ? 6 : 0;
+}
+
+/** Plays the window forward frame by frame, without waiting, and puts it back afterwards. */
+function recordGif(w: Win, seconds: number): Uint8Array<ArrayBuffer> {
+  const before = { ships: w.ships, clock: w.clock, lamp };
+  const width = w.canvas.clientWidth, height = w.canvas.clientHeight;
+  const gif = c.makeGif(width, height);
+  const picture = document.createElement("canvas");
+  picture.width = width;
+  picture.height = height;
+  const g = picture.getContext("2d", { willReadFrequently: true })!;
+  const frames = Math.max(1, Math.round(seconds / FRAME_SECONDS));
+  try {
+    for (let n = 0; n < frames; n++) {
+      const time = n * FRAME_SECONDS;
+      record = { time };
+      lamp = Math.floor((time * 1000) / BLINK_MS) % 2 === 0;
+      draw(w);
+      g.fillStyle = backgroundOf(w);
+      g.fillRect(0, 0, width, height);
+      g.drawImage(w.canvas, 0, 0);
+      gif.add(g.getImageData(0, 0, width, height).data);
+      w.clock += FRAME_SECONDS;
+      w.ships = w.ships.map((ship) => {
+        const s = c.findSpline(w.history.doc, ship.spline);
+        return s && s.points.length > 1 ? c.advance(ship, pathOf(s).table.length, ship.speed ?? w.speed, FRAME_SECONDS) : ship;
+      });
+    }
+  } finally {
+    record = null;
+    lamp = before.lamp;
+    w.ships = before.ships;
+    w.clock = before.clock;
+    draw(w);
+  }
+  return gif.finish(FRAME_SECONDS * 100);
+}
+
+async function exportGif(w: Win, seconds: number): Promise<void> {
+  report("The GIF is being recorded …");
+  await new Promise((done) => setTimeout(done, 30)); // let the message appear first
+  if (!wins.includes(w)) return;
+  const bytes = recordGif(w, seconds);
+  await offer(`${safeName(w.name ?? `Fenster${w.no}`)}.gif`, new Blob([bytes], { type: "image/gif" }), "image/gif");
+}
+
 async function exportPng(w: Win): Promise<void> {
   draw(w);
   const picture = document.createElement("canvas");
@@ -855,6 +914,11 @@ const app: c.App = {
   },
   exportPng: () => {
     void exportPng(active ?? openWindow());
+    return "";
+  },
+  exportGif: (seconds) => {
+    const w = active ?? openWindow();
+    void exportGif(w, seconds ?? recordingSeconds(w));
     return "";
   },
   exportSvg: () => {
@@ -1065,6 +1129,7 @@ function icon(): string {
       item("Spline als Skript speichern", "File.SaveScript"),
       item("Als PNG exportieren", "File.ExportPng"),
       item("Als SVG exportieren", "File.ExportSvg"),
+      item("Als GIF exportieren", "File.ExportGif"),
       { type: "separator" },
       item("Skript ausführen …", "Script.Run"),
     ] },

@@ -69,6 +69,7 @@ Status as of 2026-12-26: Phases 1 to 3 done, Phase 4 delivered, waiting for test
 - [x] More sample paths: heart, star, flower, trefoil, loops, spiral, wave, racetrack
 - [x] Shooting stars in the starry sky
 - [x] `Application.Dark`
+- [x] Animated GIF export (`File.ExportGif`)
 - [ ] Tested by Bart4223
 
 ## Phase 5 – Wiki ⬜

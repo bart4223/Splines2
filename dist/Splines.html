@@ -91,7 +91,7 @@
   <section class="panel" aria-label="Datei">
     <h2>Datei</h2>
       <div class="line"><button id="bOpen" type="button" title="Cmd+O">Öffnen …</button><button id="bSave" type="button" title="Cmd+S">Speichern</button></div>
-      <div class="line"><button id="bScript" type="button">Skript …</button><button id="bSaveScript" type="button" title="Aktiven Spline als Skript speichern">Als Skript</button><select id="sExport" aria-label="Exportieren" title="Aktuelles Fenster exportieren"><option value="">Export …</option><option value="Png">PNG</option><option value="Svg">SVG</option></select><input id="fileOpen" type="file" accept=".json" multiple hidden><input id="fileScript" type="file" accept=".txt" hidden></div>
+      <div class="line"><button id="bScript" type="button">Skript …</button><button id="bSaveScript" type="button" title="Aktiven Spline als Skript speichern">Als Skript</button><select id="sExport" aria-label="Exportieren" title="Aktuelles Fenster exportieren"><option value="">Export …</option><option value="Png">PNG</option><option value="Svg">SVG</option><option value="Gif">GIF (animiert)</option></select><input id="fileOpen" type="file" accept=".json" multiple hidden><input id="fileScript" type="file" accept=".txt" hidden></div>
   </section>
   <section class="panel" aria-label="Spline">
     <h2>Spline</h2>
@@ -661,6 +661,18 @@
     { name: "File.SaveScript", usage: "", help: "Save the active spline as a script.", args: 0, run: (a) => a.saveScript() },
     { name: "Script.Run", usage: "", help: "Pick a script file and run it.", args: 0, run: (a) => a.openScript() },
     { name: "File.ExportPng", usage: "", help: "Save the current window as a picture.", args: 0, run: (a) => a.exportPng() },
+    {
+      name: "File.ExportGif",
+      usage: "[seconds]",
+      help: "Record the current window as an animated GIF, by default one lap.",
+      args: 1,
+      optional: true,
+      run: (a, [v]) => {
+        const seconds = v === void 0 ? void 0 : num(v);
+        if (seconds !== void 0 && !(seconds >= 0.5 && seconds <= 15)) throw new Error("A GIF can last 0.5 to 15 seconds.");
+        return a.exportGif(seconds);
+      }
+    },
     { name: "File.ExportSvg", usage: "", help: "Save the splines of the current window as SVG.", args: 0, run: (a) => a.exportSvg() },
     { name: "Ship.Add", usage: "", help: "Add a ship on the active spline; its ships keep equal distances.", args: 0, run: (a) => a.addShip() },
     { name: "Ship.Remove", usage: "", help: "Remove the ship added last.", args: 0, run: (a) => a.removeShip() },
@@ -997,6 +1009,130 @@
     return { doc, profile, speed: root.speed === void 0 ? DEFAULT_SPEED : checkSpeed(Number(root.speed)) };
   }
 
+  // src/core/gif.ts
+  var KEEP = 255;
+  function lzw(pixels, out) {
+    const clear = 256, end = 257;
+    const table = /* @__PURE__ */ new Map();
+    const block = [];
+    let size = 9, next = end + 1, bits = 0, filled = 0;
+    const flush = () => {
+      out.push(block.length);
+      for (const b of block) out.push(b);
+      block.length = 0;
+    };
+    const byte = (b) => {
+      block.push(b);
+      if (block.length === 255) flush();
+    };
+    const emit = (code) => {
+      bits |= code << filled;
+      filled += size;
+      while (filled >= 8) {
+        byte(bits & 255);
+        bits >>>= 8;
+        filled -= 8;
+      }
+    };
+    out.push(8);
+    emit(clear);
+    let prefix = pixels[0];
+    for (let i = 1; i < pixels.length; i++) {
+      const key = prefix << 8 | pixels[i];
+      const known = table.get(key);
+      if (known !== void 0) {
+        prefix = known;
+        continue;
+      }
+      emit(prefix);
+      if (next === 4096) {
+        emit(clear);
+        table.clear();
+        size = 9;
+        next = end + 1;
+      } else {
+        if (next === 1 << size) size++;
+        table.set(key, next++);
+      }
+      prefix = pixels[i];
+    }
+    emit(prefix);
+    emit(end);
+    if (filled > 0) byte(bits & 255);
+    if (block.length) flush();
+    out.push(0);
+  }
+  function makeGif(width, height) {
+    const count2 = new Float64Array(32768), red = new Float64Array(32768), green = new Float64Array(32768), blue = new Float64Array(32768);
+    const frames = [];
+    return {
+      add(rgba) {
+        if (rgba.length !== width * height * 4) throw new Error("The frame has the wrong size.");
+        const frame2 = new Uint16Array(width * height);
+        for (let p = 0, i = 0; p < frame2.length; p++, i += 4) {
+          const box = rgba[i] >> 3 << 10 | rgba[i + 1] >> 3 << 5 | rgba[i + 2] >> 3;
+          frame2[p] = box;
+          count2[box]++;
+          red[box] += rgba[i];
+          green[box] += rgba[i + 1];
+          blue[box] += rgba[i + 2];
+        }
+        frames.push(frame2);
+      },
+      finish(delay) {
+        if (!frames.length) throw new Error("A GIF needs at least one frame.");
+        const used = [];
+        for (let box = 0; box < 32768; box++) if (count2[box]) used.push(box);
+        used.sort((a, b) => count2[b] - count2[a]);
+        const palette = used.slice(0, KEEP).map((b) => [red[b] / count2[b], green[b] / count2[b], blue[b] / count2[b]].map(Math.round));
+        const index2 = new Uint8Array(32768);
+        for (const b of used) {
+          const r = red[b] / count2[b], g = green[b] / count2[b], u = blue[b] / count2[b];
+          let best = Infinity;
+          for (let i = 0; i < palette.length && best > 0; i++) {
+            const d = (palette[i][0] - r) ** 2 + (palette[i][1] - g) ** 2 + (palette[i][2] - u) ** 2;
+            if (d < best) {
+              best = d;
+              index2[b] = i;
+            }
+          }
+        }
+        const out = [];
+        const word = (v) => out.push(v & 255, v >> 8);
+        const text = (s) => {
+          for (const ch of s) out.push(ch.charCodeAt(0));
+        };
+        text("GIF89a");
+        word(width);
+        word(height);
+        out.push(247, 0, 0);
+        for (let i = 0; i < 256; i++) out.push(...palette[i] ?? [0, 0, 0]);
+        out.push(33, 255, 11);
+        text("NETSCAPE2.0");
+        out.push(3, 1, 0, 0, 0);
+        const shownNow = new Uint8Array(width * height), pixels = new Uint8Array(width * height);
+        frames.forEach((frame2, n2) => {
+          for (let p = 0; p < frame2.length; p++) {
+            const i = index2[frame2[p]];
+            pixels[p] = n2 > 0 && shownNow[p] === i ? KEEP : i;
+            shownNow[p] = i;
+          }
+          out.push(33, 249, 4, n2 > 0 ? 5 : 4);
+          word(delay);
+          out.push(KEEP, 0, 44);
+          word(0);
+          word(0);
+          word(width);
+          word(height);
+          out.push(0);
+          lzw(pixels, out);
+        });
+        out.push(59);
+        return Uint8Array.from(out);
+      }
+    };
+  }
+
   // src/assets/saucer.png
   var saucer_default = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAWfmNhQlgAABZ+anVtYgAAAB5qdW1kYzJwYQARABCAAACqADibcQNjMnBhAAAAFlhqdW1iAAAAR2p1bWRjMm1hABEAEIAAAKoAOJtxA3VybjpjMnBhOjJmOTVlNjljLTc4YmMtNDI5OS05N2IxLWJkYTU0ODE5OWMxYQAAAAOTanVtYgAAAClqdW1kYzJhcwARABCAAACqADibcQNjMnBhLmFzc2VydGlvbnMAAAAAuGp1bWIAAABEanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5pbmdyZWRpZW50LnYzAAAAABhjMnNoKENVxYdzpbuSlGAqFMjVpAAAAGxjYm9yo2lkYzpmb3JtYXRpaW1hZ2UvcG5namluc3RhbmNlSUR4LHhtcDppaWQ6M2E5MjgxOGMtOWQxMS00MGUyLWE1Y2EtMDk4NDkzMzIyOGZjbHJlbGF0aW9uc2hpcGhwYXJlbnRPZgAAAeJqdW1iAAAAQWp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuYWN0aW9ucy52MgAAAAAYYzJzaOvrvt0WiTUkaxbCFoa1rnQAAAGZY2JvcqJnYWN0aW9uc4KiZmFjdGlvbmtjMnBhLm9wZW5lZGpwYXJhbWV0ZXJzoWtpbmdyZWRpZW50c4GiY3VybHgtc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5pbmdyZWRpZW50LnYzZGhhc2hYIKcKypcRuIANmFJNOV2SH8B3yEPGJKe41GtHA9d8yeCWpGZhY3Rpb254HWNvbS5hbnRocm9waWMuY2xhdWRlLnByb3ZpZGVkanBhcmFtZXRlcnOheB9jb20uYW50aHJvcGljLm9yaWdpbi1jb25maWRlbmNlZ3Vua25vd25rZGVzY3JpcHRpb254ZkNsYXVkZSBwcm92aWRlZCB0aGlzIGZpbGUgYXQgdGhlIHJlcXVlc3Qgb2YgYSB1c2VyIGFuZCBtYXkgaGF2ZSBjcmVhdGVkIG9yIG1vZGlmaWVkIHRoZSBmaWxlIGNvbnRlbnRzLm1zb2Z0d2FyZUFnZW50oWRuYW1lZkNsYXVkZXJhbGxBY3Rpb25zSW5jbHVkZWT1AAAAyGp1bWIAAABAanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5oYXNoLmRhdGEAAAAAGGMyc2j/Ar3NSPvRLSt/xAXlAmTHAAAAgGNib3KlY2FsZ2ZzaGEyNTZjcGFkTQAAAAAAAAAAAAAAAABkaGFzaFggqT8c9Apq2HCnoWcwwh+mPIO4Vi/4ankapKgLMP9+f59kbmFtZW5qdW1iZiBtYW5pZmVzdGpleGNsdXNpb25zgaJlc3RhcnQYIWZsZW5ndGgZFooAAAI+anVtYgAAACdqdW1kYzJjbAARABCAAACqADibcQNjMnBhLmNsYWltLnYyAAAAAg9jYm9ypWNhbGdmc2hhMjU2aXNpZ25hdHVyZXhNc2VsZiNqdW1iZj0vYzJwYS91cm46YzJwYToyZjk1ZTY5Yy03OGJjLTQyOTktOTdiMS1iZGE1NDgxOTljMWEvYzJwYS5zaWduYXR1cmVqaW5zdGFuY2VJRHgseG1wOmlpZDo2NDA5MzFhMC02ZWMwLTQ2ZmItOWJkYy1iNmRmYWFiODk0NTZyY3JlYXRlZF9hc3NlcnRpb25zg6JjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggpwrKlxG4gA2YUk05XZIfwHfIQ8Ykp7jUa0cD13zJ4JaiY3VybHgqc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5hY3Rpb25zLnYyZGhhc2hYIHc9xg/XoSOVkSIFkZnwbHstsRs8mllYkQ+c97BVA3d/omN1cmx4KXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaGFzaC5kYXRhZGhhc2hYIHrIoC2urt/X57bnvXJrSg5gcqVHwzONGZRHYwHWREGkdGNsYWltX2dlbmVyYXRvcl9pbmZvo2RuYW1lb0FudGhyb3BpYyBGaWxlc2d2ZXJzaW9uZTEuMC4wa3NwZWNWZXJzaW9uZTIuNC4wAAAQOGp1bWIAAAAoanVtZGMyY3MAEQAQgAAAqgA4m3EDYzJwYS5zaWduYXR1cmUAAAAQCGNib3LShFkCEqIBJhghWQIKMIICBjCCAY2gAwIBAgIUQOWgCu7COdC+uIP6BkIFPWdVEwAwCgYIKoZIzj0EAwMwSTEXMBUGA1UEChMOQW50aHJvcGljLCBQQkMxLjAsBgNVBAMTJUFudGhyb3BpYyBDb250ZW50IENyZWRlbnRpYWxzIFJvb3QgQ0EwHhcNMjYwODA3MTg0MzU2WhcNMjgwODA2MTk0MzU2WjBEMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEpMCcGA1UEAxMgQW50aHJvcGljIENsYXVkZSBDb250ZW50IFNpZ25pbmcwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAASYegpry1AYBRTVNL1CpTlbROnY3dey+UrsF9C3phYrATN3ZHf93Mo8RQN0KOUuOn19P4oWNFWe5n2/She9N7eTo1gwVjAOBgNVHQ8BAf8EBAMCB4AwFQYDVR0lBA4wDAYKKwYBBAGD6F4CATAMBgNVHRMBAf8EAjAAMB8GA1UdIwQYMBaAFM5R4gSBTmRbI/jjxM+aPpzB11zCMAoGCCqGSM49BAMDA2cAMGQCMDFzHRSeAXrSy1WOzkbhPZ6Km2wGTmZ/2gK18k8BQGXyqz88Rdrz6CTX9flAnYNVxgIwcF9c3fVhqmJKpi+UhasNUMko69cyX6STPfta3Q8EjyzDjzoyrol46FP6VFHhvUcJoWNwYWRZDZ4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2WEBuMkWN8wV97xI+FhDYjAKlihge/4jW/5rSTFwk7oPrlG+KrDgk9deBj+xban73kAm/jSroELmHFIWoagw6PzOBxr4pJgAAAMJJREFUeNrtltEJgDAMRJ2ja3Sn7tQ5XMOdKlQF0aS5hIYgGLif2uaeJjQuyx+fjpxbV5T5mlJXDEQ4QHgJfoBQgMv4qTBjd4ibQSmF1XwQwFSEmWVOwUhrdgjCfNsO3ZOjazoI5q2sAHoIpuaWErANygKdD7KDVACuGkWttXnLfsO5fg2nuos9IXW+p14AsSUQGhJpWEsOfPQijWvJgdyGo+RT9pgPzd5Hjl/w5wQphTyYqKGiGFaaM/gcsNya6JkzduWhGn0esb/lAAAAAElFTkSuQmCC";
 
@@ -1044,7 +1180,7 @@
     g.stroke();
   }
   function drawOverlay(g, s, color, height, k) {
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = ratio();
     g.lineWidth = 1.5 / k;
     SPLINE_TYPES.forEach((type, i) => {
       g.strokeStyle = g.fillStyle = color(`--t-${type}`);
@@ -1068,6 +1204,8 @@
     w.view = fit(all, w.canvas.clientWidth, w.canvas.clientHeight);
   }
   var stillness = matchMedia("(prefers-reduced-motion: reduce)");
+  var record = null;
+  var ratio = () => record ? 1 : window.devicePixelRatio || 1;
   function drawStars(g, width, height, seed) {
     g.fillStyle = "#fff";
     for (const s of stars(width, height)) {
@@ -1075,7 +1213,7 @@
       g.fillRect(s.x, s.y, s.size, s.size);
     }
     g.globalAlpha = 1;
-    const m = stillness.matches ? null : meteor(performance.now() / 1e3, width, height, seed);
+    const m = stillness.matches ? null : meteor(record?.time ?? performance.now() / 1e3, width, height, seed);
     if (!m) return;
     const trail = g.createLinearGradient(m.tailX, m.tailY, m.x, m.y);
     trail.addColorStop(0, "rgba(255,255,255,0)");
@@ -1205,7 +1343,7 @@
   var pathHidden = (w) => !w.showPath && w.ships.some((s) => s.flying);
   function draw(w) {
     const cv = w.canvas;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = ratio();
     const width = cv.clientWidth, height = cv.clientHeight;
     const pw = Math.round(width * dpr), ph = Math.round(height * dpr);
     if (cv.width !== pw || cv.height !== ph) {
@@ -1609,6 +1747,55 @@
     }
     return "#fff";
   }
+  var FRAME_SECONDS = 0.05;
+  function recordingSeconds(w) {
+    const doc = w.history.doc;
+    const ship = w.ships.find((x) => x.flying && findSpline(doc, x.spline));
+    if (ship) return Math.min(10, Math.max(1, pathOf(findSpline(doc, ship.spline)).table.length / (ship.speed ?? w.speed)));
+    if (constructing(w)) return Math.min(10, pathOf(activeOf(doc)).curve.length * 2.5);
+    return w.stars ? 6 : 0;
+  }
+  function recordGif(w, seconds) {
+    const before = { ships: w.ships, clock: w.clock, lamp };
+    const width = w.canvas.clientWidth, height = w.canvas.clientHeight;
+    const gif = makeGif(width, height);
+    const picture = document.createElement("canvas");
+    picture.width = width;
+    picture.height = height;
+    const g = picture.getContext("2d", { willReadFrequently: true });
+    const frames = Math.max(1, Math.round(seconds / FRAME_SECONDS));
+    try {
+      for (let n2 = 0; n2 < frames; n2++) {
+        const time = n2 * FRAME_SECONDS;
+        record = { time };
+        lamp = Math.floor(time * 1e3 / BLINK_MS) % 2 === 0;
+        draw(w);
+        g.fillStyle = backgroundOf(w);
+        g.fillRect(0, 0, width, height);
+        g.drawImage(w.canvas, 0, 0);
+        gif.add(g.getImageData(0, 0, width, height).data);
+        w.clock += FRAME_SECONDS;
+        w.ships = w.ships.map((ship) => {
+          const s = findSpline(w.history.doc, ship.spline);
+          return s && s.points.length > 1 ? advance(ship, pathOf(s).table.length, ship.speed ?? w.speed, FRAME_SECONDS) : ship;
+        });
+      }
+    } finally {
+      record = null;
+      lamp = before.lamp;
+      w.ships = before.ships;
+      w.clock = before.clock;
+      draw(w);
+    }
+    return gif.finish(FRAME_SECONDS * 100);
+  }
+  async function exportGif(w, seconds) {
+    report("The GIF is being recorded …");
+    await new Promise((done) => setTimeout(done, 30));
+    if (!wins.includes(w)) return;
+    const bytes = recordGif(w, seconds);
+    await offer(`${safeName(w.name ?? `Fenster${w.no}`)}.gif`, new Blob([bytes], { type: "image/gif" }), "image/gif");
+  }
   async function exportPng(w) {
     draw(w);
     const picture = document.createElement("canvas");
@@ -1754,6 +1941,11 @@
     },
     exportPng: () => {
       void exportPng(active ?? openWindow());
+      return "";
+    },
+    exportGif: (seconds) => {
+      const w = active ?? openWindow();
+      void exportGif(w, seconds ?? recordingSeconds(w));
       return "";
     },
     exportSvg: () => {
@@ -1961,6 +2153,7 @@
         item("Spline als Skript speichern", "File.SaveScript"),
         item("Als PNG exportieren", "File.ExportPng"),
         item("Als SVG exportieren", "File.ExportSvg"),
+        item("Als GIF exportieren", "File.ExportGif"),
         { type: "separator" },
         item("Skript ausführen …", "Script.Run")
       ] },

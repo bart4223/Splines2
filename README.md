@@ -29,7 +29,7 @@ Drawing, windows and console work since Phase 1, length and flight since Phase 2
 - **Keep:** save and open `*.splines.json`, run command scripts.
 - **Fly:** the saucer from Asteroids keeps a constant speed (or follows a speed profile) and rotates with the path, cannon side first. The red light on its antenna blinks.
 - **Look inside:** the construction of De Casteljau as an animation, the curvature as a comb with the smallest radius.
-- **Export:** the current window as PNG, its splines as SVG.
+- **Export:** the current window as PNG or animated GIF, its splines as SVG.
 - **Windows:** several windows, as in Grids and Clocks.
 - **Console:** a simple input line with history, following the pattern from Clocks.
 - **Several ships:** up to 12 per window, at equal distances, each with its own speed if wanted.
@@ -101,6 +101,7 @@ The commands follow the notation of Grids. A script is a text file with the same
 | `Window.Casteljau On` | animate the construction of De Casteljau | 4 |
 | `Window.Curvature On` | curvature comb and smallest radius | 4 |
 | `File.ExportPng`, `File.ExportSvg` | save the window as picture, its splines as SVG (list "Export …") | 4 |
+| `File.ExportGif`, `File.ExportGif 5` | record the window as an animated GIF: one lap of the first flying ship (1 to 10 s) or the given seconds (0.5 to 15), 20 pictures per second, in the size of the window | 4 |
 
 Tab or the right arrow takes the grey proposal, arrow up and down walk through the history. Several pasted lines run one after the other.
 
