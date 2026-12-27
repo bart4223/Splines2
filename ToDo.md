@@ -1,6 +1,6 @@
 # Splines – ToDo
 
-Status as of 2026-12-27: Phases 1 to 4 done, Phase 5 delivered, waiting for check
+Status as of 2026-12-27: all phases (0 to 5) done
 
 ## Milestones
 
@@ -11,7 +11,7 @@ Status as of 2026-12-27: Phases 1 to 4 done, Phase 5 delivered, waiting for chec
 | M2 Fly | The ship keeps its speed, even in tight curves | 2 | ✅ Done |
 | M3 Mac app | Paths can be saved, loaded and flown in the installed app | 3 | ✅ Done |
 | M4 Extras | Selected extras work | 4 | ✅ Done |
-| M5 Wiki | One GIF per phase | 5 | 🟡 In test |
+| M5 Wiki | One GIF per phase | 5 | ✅ Done |
 
 ## Phase 0 – Preparation ✅
 
@@ -72,11 +72,11 @@ Status as of 2026-12-27: Phases 1 to 4 done, Phase 5 delivered, waiting for chec
 - [x] Animated GIF export (`File.ExportGif`)
 - [x] Tested by Bart4223
 
-## Phase 5 – Wiki 🟡
+## Phase 5 – Wiki ✅
 
 - [x] GIFs (640 × 480) for phases 1–4 (`images/`)
 - [x] English headings for `wiki.md`
-- [ ] Copy `wiki.md` into the GitHub wiki and check (Bart4223)
+- [x] Copy `wiki.md` into the GitHub wiki and check (Bart4223)
 
 ## Decisions (2026-12-25)
 

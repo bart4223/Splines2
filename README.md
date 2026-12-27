@@ -2,7 +2,7 @@
 
 Splines is a spline lab: draw curves, calculate them and let a small spaceship fly along them. It is a new design in TypeScript, built as an installable artifact app like Grids.
 
-Status: Phases 1 to 4 are done and tested; the wiki pictures and [wiki.md](wiki.md) (Phase 5) are ready. Open `dist/Splines.html` in a browser. See [ToDo.md](ToDo.md).
+Status: all phases are done and tested; the wiki page is [wiki.md](wiki.md). Open `dist/Splines.html` in a browser. See [ToDo.md](ToDo.md).
 
 ## Starting point
 
