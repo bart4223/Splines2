@@ -138,11 +138,13 @@ export class History {
 }
 
 /** Creates a new spline with the given points; the name gets a number when it is taken. */
-export function addSample(doc: Doc, name: string, type: SplineType, points: readonly Vec[], closed: boolean): Doc {
+export function addSample(doc: Doc, name: string, type: SplineType, points: readonly Vec[], closed: boolean, sharp = false): Doc {
   let free = name;
   for (let i = 2; findSpline(doc, free); i++) free = `${name}${i}`;
   let next = newSpline(doc, free, type);
   for (const p of points) next = addPoint(next, p.x, p.y);
+  // Handles of length zero turn a Bézier path into straight edges.
+  if (sharp) points.forEach((_, i) => { next = setHandle(next, i + 1, { x: 0, y: 0 }); });
   return setClosed(next, closed);
 }
 

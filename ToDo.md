@@ -65,6 +65,8 @@ Status as of 2026-12-26: Phases 1 to 3 done, Phase 4 delivered, waiting for test
 - [x] Speed profile with an easing curve (`Ship.SetProfile`)
 - [x] PNG and SVG export (`File.ExportPng`, `File.ExportSvg`)
 - [x] Display options moved into the menu "Anzeige"
+- [x] The antenna light of the saucer blinks
+- [x] More sample paths: heart, star, flower, trefoil, loops, spiral, wave, racetrack
 - [ ] Tested by Bart4223
 
 ## Phase 5 – Wiki ⬜

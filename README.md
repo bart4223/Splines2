@@ -27,7 +27,7 @@ Drawing, windows and console work since Phase 1, length and flight since Phase 2
 - **Draw:** add, move and delete control points; the curve follows immediately. Open and closed paths.
 - **Calculate:** position, tangent and length. Catmull-Rom, Bézier, B-spline and natural cubic spline, also side by side in one window.
 - **Keep:** save and open `*.splines.json`, run command scripts.
-- **Fly:** the saucer from Asteroids keeps a constant speed (or follows a speed profile) and rotates with the path, cannon side first.
+- **Fly:** the saucer from Asteroids keeps a constant speed (or follows a speed profile) and rotates with the path, cannon side first. The red light on its antenna blinks.
 - **Look inside:** the construction of De Casteljau as an animation, the curvature as a comb with the smallest radius.
 - **Export:** the current window as PNG, its splines as SVG.
 - **Windows:** several windows, as in Grids and Clocks.
@@ -81,7 +81,7 @@ The commands follow the notation of Grids. A script is a text file with the same
 | `Window.New`, `Window.Select 2` | open or choose a window | 1 |
 | `Application.Help`, `Application.Clear` | list all commands, clear the console | 1 |
 | `Spline.Length` | print the length | 2 |
-| `Spline.Sample Eight` | add a sample path: Circle, Eight or Slalom | 2 |
+| `Spline.Sample Heart` | add a sample path: Circle, Eight, Slalom, Heart, Star, Flower, Trefoil, Loops, Spiral, Wave, Racetrack | 2 |
 | `Ship.SetSpeed 150` | set the speed | 2 |
 | `Ship.Fly`, `Ship.Stop` | start or stop the flight | 2 |
 | `Spline.SetType BSpline` | change the curve type: CatmullRom, Bezier, BSpline, Natural | 3 |

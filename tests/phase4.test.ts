@@ -62,3 +62,18 @@ test("speed profile goes into files and scripts", () => {
   const script = d.scriptOf(doc.splines[0], 150, { profile: "easein", ships: 3 });
   assert.match(script, /Ship\.SetProfile EaseIn\nShip\.Fly\nShip\.Add\nShip\.Add\n$/);
 });
+
+test("all samples fit the default window and can be flown", () => {
+  for (const [name, s] of Object.entries(d.SAMPLES)) {
+    const doc = d.addSample(d.emptyDoc(), name, s.type ?? "catmullrom", s.points, s.closed, s.sharp);
+    const curve = d.segments(doc.splines[0]);
+    for (const p of curve.flat()) assert.ok(p.x >= 0 && p.x <= 540 && p.y >= 0 && p.y <= 335, `${name} ${p.x} ${p.y}`);
+    assert.ok(d.arcTable(curve).length > 300, name);
+  }
+});
+
+test("the star has straight edges", () => {
+  const s = d.SAMPLES.Star;
+  const curve = d.segments(d.addSample(d.emptyDoc(), "Star", "bezier", s.points, true, true).splines[0]);
+  for (const [a, b, c, e] of curve) assert.deepEqual([b, c], [a, e]);
+});

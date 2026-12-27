@@ -1,5 +1,6 @@
 import * as c from "./core/index.ts";
 import saucerUrl from "./assets/saucer.png";
+import saucerOffUrl from "./assets/saucer-off.png";
 
 type Drag = { kind: "point" | "handle"; n: number; sign: number; base: c.Doc; preview: c.Doc };
 type Win = {
@@ -41,6 +42,12 @@ let zTop = 1;
 const saucer = new Image();
 saucer.src = saucerUrl;
 saucer.onload = () => refresh();
+/** The same ship with the light on its antenna switched off. */
+const saucerOff = new Image();
+saucerOff.src = saucerOffUrl;
+/** The antenna blinks like the sprites of NGEngineGames, also while the ship stands. */
+const BLINK_MS = 500;
+let lamp = true;
 
 /** Curve and arc table of a spline, calculated once per version of the spline. */
 const paths = new WeakMap<c.Spline, { curve: c.Cubic[]; table: c.ArcTable }>();
@@ -347,10 +354,15 @@ function drawShips(g: CanvasRenderingContext2D, w: Win, doc: c.Doc, halo: string
     // The sprite has a dark outline; in the dark theme a light rim keeps it visible.
     g.shadowColor = halo;
     g.shadowBlur = 4;
-    g.drawImage(saucer, -16, -16, 32, 32);
+    g.drawImage(lamp || !saucerOff.complete ? saucer : saucerOff, -16, -16, 32, 32);
     g.restore();
   }
 }
+
+setInterval(() => {
+  lamp = !lamp;
+  for (const w of wins) if (w.ships.length) draw(w);
+}, BLINK_MS);
 
 /** One ticker for all windows. Long pauses (hidden tab) are not caught up. */
 let frame = 0;
@@ -761,6 +773,12 @@ const app: c.App = {
     w.ships = w.ships.map((x) => ({ ...x, flying: true }));
     startTicker();
     return w.ships.length > 1 ? `${w.ships.length} ships are flying.` : `The ship flies on ${s.name}.`;
+  },
+  showAll: () => {
+    const w = active;
+    if (!w) return;
+    w.fitted = true;
+    fitView(w);
   },
   addShip: () => {
     const w = active ?? openWindow();

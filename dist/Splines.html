@@ -90,7 +90,7 @@
   </section>
   <section class="panel" aria-label="Spline">
     <h2>Spline</h2>
-      <div class="line"><label title="Art des neuen Splines">Neu <select id="sType"><option value="CatmullRom">Catmull-Rom</option><option value="Bezier">Bézier</option><option value="BSpline">B-Spline</option><option value="Natural">Natürlich</option></select></label><button id="bSpline" type="button" title="Neuer Spline" aria-label="Neuer Spline">+</button><select id="sSample" aria-label="Beispiel"><option value="">Beispiel …</option><option value="Circle">Kreis</option><option value="Eight">Acht</option><option value="Slalom">Slalom</option></select></div>
+      <div class="line"><label title="Art des neuen Splines">Neu <select id="sType"><option value="CatmullRom">Catmull-Rom</option><option value="Bezier">Bézier</option><option value="BSpline">B-Spline</option><option value="Natural">Natürlich</option></select></label><button id="bSpline" type="button" title="Neuer Spline" aria-label="Neuer Spline">+</button><select id="sSample" aria-label="Beispiel"><option value="">Beispiel …</option><option value="Circle">Kreis</option><option value="Eight">Acht</option><option value="Slalom">Slalom</option><option value="Heart">Herz</option><option value="Star">Stern</option><option value="Flower">Blume</option><option value="Trefoil">Kleeblattknoten</option><option value="Loops">Schleifen</option><option value="Spiral">Spirale</option><option value="Wave">Welle</option><option value="Racetrack">Rennstrecke</option></select></div>
       <div class="line"><label>Aktiv <select id="sSpline"></select></label><label>Typ <select id="sActiveType"><option value="CatmullRom">Catmull-Rom</option><option value="Bezier">Bézier</option><option value="BSpline">B-Spline</option><option value="Natural">Natürlich</option></select></label><label title="Spline geschlossen"><input id="cClosed" type="checkbox"> zu</label></div>
   </section>
   <section class="panel" aria-label="Bearbeiten">
@@ -486,11 +486,14 @@
       return true;
     }
   };
-  function addSample(doc, name, type, points, closed) {
+  function addSample(doc, name, type, points, closed, sharp = false) {
     let free = name;
     for (let i = 2; findSpline(doc, free); i++) free = `${name}${i}`;
     let next = newSpline(doc, free, type);
     for (const p of points) next = addPoint(next, p.x, p.y);
+    if (sharp) points.forEach((_, i) => {
+      next = setHandle(next, i + 1, { x: 0, y: 0 });
+    });
     return setClosed(next, closed);
   }
   function setType(doc, type) {
@@ -525,10 +528,49 @@
   // src/core/samples.ts
   var round = (x, y) => ({ x: Math.round(x), y: Math.round(y) });
   var eighths = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => i * Math.PI / 4);
+  var turn = (n2) => Array.from({ length: n2 }, (_, i) => 2 * Math.PI * i / n2);
+  var around = (n2, at, cy = 165) => turn(n2).map((t) => {
+    const [x, y] = at(t);
+    return round(270 + x, cy + y);
+  });
   var SAMPLES = {
     Circle: { closed: true, points: eighths.map((a) => round(270 + 125 * Math.cos(a), 160 + 125 * Math.sin(a))) },
     Eight: { closed: true, points: eighths.map((a) => round(270 + 200 * Math.sin(a), 160 + 100 * Math.sin(2 * a))) },
-    Slalom: { closed: false, points: [0, 1, 2, 3, 4, 5, 6].map((i) => round(45 + 75 * i, i % 2 ? 80 : 240)) }
+    Slalom: { closed: false, points: [0, 1, 2, 3, 4, 5, 6].map((i) => round(45 + 75 * i, i % 2 ? 80 : 240)) },
+    Heart: { closed: true, points: around(16, (t) => [9 * 16 * Math.sin(t) ** 3, -9 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))], 142) },
+    Star: { closed: true, type: "bezier", sharp: true, points: around(10, (t) => {
+      const r = Math.round(t * 10 / (2 * Math.PI)) % 2 ? 62 : 150;
+      return [r * Math.sin(t), -r * Math.cos(t)];
+    }, 172) },
+    Flower: { closed: true, points: around(30, (t) => {
+      const r = 100 + 42 * Math.cos(5 * t);
+      return [r * Math.sin(t), -r * Math.cos(t)];
+    }) },
+    Trefoil: { closed: true, points: around(18, (t) => [50 * (Math.sin(t) + 2 * Math.sin(2 * t)), 50 * (Math.cos(t) - 2 * Math.cos(2 * t))], 185) },
+    Loops: { closed: true, points: around(40, (t) => [105 * Math.cos(t) + 45 * Math.cos(6 * t), 105 * Math.sin(t) + 45 * Math.sin(6 * t)]) },
+    Spiral: { closed: false, type: "natural", points: Array.from({ length: 25 }, (_, i) => {
+      const a = i * Math.PI / 4, r = 12 + 138 * i / 24;
+      return round(270 + r * Math.cos(a), 165 + r * Math.sin(a));
+    }) },
+    Wave: { closed: false, points: Array.from({ length: 17 }, (_, i) => round(30 + 30 * i, 165 - 100 * Math.sin(i * Math.PI / 4))) },
+    Racetrack: { closed: true, points: [
+      [90, 60],
+      [250, 45],
+      [420, 55],
+      [495, 110],
+      [455, 170],
+      [350, 160],
+      [300, 215],
+      [370, 270],
+      [470, 250],
+      [500, 300],
+      [420, 320],
+      [200, 310],
+      [70, 290],
+      [45, 210],
+      [130, 175],
+      [55, 120]
+    ].map(([x, y]) => round(x, y)) }
   };
 
   // src/core/commands.ts
@@ -683,14 +725,16 @@
     {
       name: "Spline.Sample",
       usage: "name",
-      help: "Add a sample path (Circle, Eight or Slalom).",
+      help: `Add a sample path: ${Object.keys(SAMPLES).join(", ")}.`,
       args: 1,
       choices: Object.keys(SAMPLES),
       run: (a, [name]) => {
         const key = Object.keys(SAMPLES).find((k) => k.toLowerCase() === name.toLowerCase());
         if (!key) throw new Error(`Sample must be one of: ${Object.keys(SAMPLES).join(", ")}.`);
         const s = SAMPLES[key];
-        return edit(a, (doc) => addSample(doc, key, "catmullrom", s.points, s.closed), (doc) => `${doc.active} created.`);
+        const text = edit(a, (doc) => addSample(doc, key, s.type ?? "catmullrom", s.points, s.closed, s.sharp), (doc) => `${doc.active} created.`);
+        a.showAll?.();
+        return text;
       }
     },
     {
@@ -921,6 +965,9 @@
   // src/assets/saucer.png
   var saucer_default = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAWfmNhQlgAABZ+anVtYgAAAB5qdW1kYzJwYQARABCAAACqADibcQNjMnBhAAAAFlhqdW1iAAAAR2p1bWRjMm1hABEAEIAAAKoAOJtxA3VybjpjMnBhOjJmOTVlNjljLTc4YmMtNDI5OS05N2IxLWJkYTU0ODE5OWMxYQAAAAOTanVtYgAAAClqdW1kYzJhcwARABCAAACqADibcQNjMnBhLmFzc2VydGlvbnMAAAAAuGp1bWIAAABEanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5pbmdyZWRpZW50LnYzAAAAABhjMnNoKENVxYdzpbuSlGAqFMjVpAAAAGxjYm9yo2lkYzpmb3JtYXRpaW1hZ2UvcG5namluc3RhbmNlSUR4LHhtcDppaWQ6M2E5MjgxOGMtOWQxMS00MGUyLWE1Y2EtMDk4NDkzMzIyOGZjbHJlbGF0aW9uc2hpcGhwYXJlbnRPZgAAAeJqdW1iAAAAQWp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuYWN0aW9ucy52MgAAAAAYYzJzaOvrvt0WiTUkaxbCFoa1rnQAAAGZY2JvcqJnYWN0aW9uc4KiZmFjdGlvbmtjMnBhLm9wZW5lZGpwYXJhbWV0ZXJzoWtpbmdyZWRpZW50c4GiY3VybHgtc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5pbmdyZWRpZW50LnYzZGhhc2hYIKcKypcRuIANmFJNOV2SH8B3yEPGJKe41GtHA9d8yeCWpGZhY3Rpb254HWNvbS5hbnRocm9waWMuY2xhdWRlLnByb3ZpZGVkanBhcmFtZXRlcnOheB9jb20uYW50aHJvcGljLm9yaWdpbi1jb25maWRlbmNlZ3Vua25vd25rZGVzY3JpcHRpb254ZkNsYXVkZSBwcm92aWRlZCB0aGlzIGZpbGUgYXQgdGhlIHJlcXVlc3Qgb2YgYSB1c2VyIGFuZCBtYXkgaGF2ZSBjcmVhdGVkIG9yIG1vZGlmaWVkIHRoZSBmaWxlIGNvbnRlbnRzLm1zb2Z0d2FyZUFnZW50oWRuYW1lZkNsYXVkZXJhbGxBY3Rpb25zSW5jbHVkZWT1AAAAyGp1bWIAAABAanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5oYXNoLmRhdGEAAAAAGGMyc2j/Ar3NSPvRLSt/xAXlAmTHAAAAgGNib3KlY2FsZ2ZzaGEyNTZjcGFkTQAAAAAAAAAAAAAAAABkaGFzaFggqT8c9Apq2HCnoWcwwh+mPIO4Vi/4ankapKgLMP9+f59kbmFtZW5qdW1iZiBtYW5pZmVzdGpleGNsdXNpb25zgaJlc3RhcnQYIWZsZW5ndGgZFooAAAI+anVtYgAAACdqdW1kYzJjbAARABCAAACqADibcQNjMnBhLmNsYWltLnYyAAAAAg9jYm9ypWNhbGdmc2hhMjU2aXNpZ25hdHVyZXhNc2VsZiNqdW1iZj0vYzJwYS91cm46YzJwYToyZjk1ZTY5Yy03OGJjLTQyOTktOTdiMS1iZGE1NDgxOTljMWEvYzJwYS5zaWduYXR1cmVqaW5zdGFuY2VJRHgseG1wOmlpZDo2NDA5MzFhMC02ZWMwLTQ2ZmItOWJkYy1iNmRmYWFiODk0NTZyY3JlYXRlZF9hc3NlcnRpb25zg6JjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggpwrKlxG4gA2YUk05XZIfwHfIQ8Ykp7jUa0cD13zJ4JaiY3VybHgqc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5hY3Rpb25zLnYyZGhhc2hYIHc9xg/XoSOVkSIFkZnwbHstsRs8mllYkQ+c97BVA3d/omN1cmx4KXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaGFzaC5kYXRhZGhhc2hYIHrIoC2urt/X57bnvXJrSg5gcqVHwzONGZRHYwHWREGkdGNsYWltX2dlbmVyYXRvcl9pbmZvo2RuYW1lb0FudGhyb3BpYyBGaWxlc2d2ZXJzaW9uZTEuMC4wa3NwZWNWZXJzaW9uZTIuNC4wAAAQOGp1bWIAAAAoanVtZGMyY3MAEQAQgAAAqgA4m3EDYzJwYS5zaWduYXR1cmUAAAAQCGNib3LShFkCEqIBJhghWQIKMIICBjCCAY2gAwIBAgIUQOWgCu7COdC+uIP6BkIFPWdVEwAwCgYIKoZIzj0EAwMwSTEXMBUGA1UEChMOQW50aHJvcGljLCBQQkMxLjAsBgNVBAMTJUFudGhyb3BpYyBDb250ZW50IENyZWRlbnRpYWxzIFJvb3QgQ0EwHhcNMjYwODA3MTg0MzU2WhcNMjgwODA2MTk0MzU2WjBEMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEpMCcGA1UEAxMgQW50aHJvcGljIENsYXVkZSBDb250ZW50IFNpZ25pbmcwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAASYegpry1AYBRTVNL1CpTlbROnY3dey+UrsF9C3phYrATN3ZHf93Mo8RQN0KOUuOn19P4oWNFWe5n2/She9N7eTo1gwVjAOBgNVHQ8BAf8EBAMCB4AwFQYDVR0lBA4wDAYKKwYBBAGD6F4CATAMBgNVHRMBAf8EAjAAMB8GA1UdIwQYMBaAFM5R4gSBTmRbI/jjxM+aPpzB11zCMAoGCCqGSM49BAMDA2cAMGQCMDFzHRSeAXrSy1WOzkbhPZ6Km2wGTmZ/2gK18k8BQGXyqz88Rdrz6CTX9flAnYNVxgIwcF9c3fVhqmJKpi+UhasNUMko69cyX6STPfta3Q8EjyzDjzoyrol46FP6VFHhvUcJoWNwYWRZDZ4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2WEBuMkWN8wV97xI+FhDYjAKlihge/4jW/5rSTFwk7oPrlG+KrDgk9deBj+xban73kAm/jSroELmHFIWoagw6PzOBxr4pJgAAAMJJREFUeNrtltEJgDAMRJ2ja3Sn7tQ5XMOdKlQF0aS5hIYgGLif2uaeJjQuyx+fjpxbV5T5mlJXDEQ4QHgJfoBQgMv4qTBjd4ibQSmF1XwQwFSEmWVOwUhrdgjCfNsO3ZOjazoI5q2sAHoIpuaWErANygKdD7KDVACuGkWttXnLfsO5fg2nuos9IXW+p14AsSUQGhJpWEsOfPQijWvJgdyGo+RT9pgPzd5Hjl/w5wQphTyYqKGiGFaaM/gcsNya6JkzduWhGn0esb/lAAAAAElFTkSuQmCC";
 
+  // src/assets/saucer-off.png
+  var saucer_off_default = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABS0lEQVR4Xu1WCw7CIAztjDfiTuNMeCZ7phnmYC1rofs5TXwJMUJpH/0O4I+fhnPDuHbgtvkuNbyDxHYCX4FLQ3AQLg/B5QS6TZ7Ush5xtb51FyzltpKEjQAx3DunOu2BOJ8ZidQJTIZrRjVkMg0iehIWxqNC9kKA6l4m3QibTEAw/gwwrkQi/rb2LCSWBHa4XUKLxDIHnBukmKeX0zPrXgrXAogdJzC9Xs/z7SD1wSrlLqkUhY9CURWMQOj7o8yo8N6zs3cIGqVyGhDnEJwR9xpSmHMIXKXFngGc2nYmUHa5T0GdBSGE/LXrvV/I0fOIlox0HqEPI5qY0kApE7clowwlsQ/QblgLTeqKJhmAQSIhzgKmWGFuAmLH2rVQ7rMHhAnYdCtFUl4SjiQAxkfFNXoiYpJjHpCGkISkLKH8X0Npg+WAtRStchTanRcQwbX0RHyP+wAAAABJRU5ErkJggg==";
+
   // src/ui.ts
   var $ = (id) => document.getElementById(id);
   var desk = $("desk");
@@ -931,6 +978,10 @@
   var saucer = new Image();
   saucer.src = saucer_default;
   saucer.onload = () => refresh();
+  var saucerOff = new Image();
+  saucerOff.src = saucer_off_default;
+  var BLINK_MS = 500;
+  var lamp = true;
   var paths = /* @__PURE__ */ new WeakMap();
   function pathOf(s) {
     let p = paths.get(s);
@@ -1200,10 +1251,14 @@
       g.imageSmoothingEnabled = false;
       g.shadowColor = halo;
       g.shadowBlur = 4;
-      g.drawImage(saucer, -16, -16, 32, 32);
+      g.drawImage(lamp || !saucerOff.complete ? saucer : saucerOff, -16, -16, 32, 32);
       g.restore();
     }
   }
+  setInterval(() => {
+    lamp = !lamp;
+    for (const w of wins) if (w.ships.length) draw(w);
+  }, BLINK_MS);
   var frame = 0;
   var lastTime = 0;
   function tick(time) {
@@ -1585,6 +1640,12 @@
       w.ships = w.ships.map((x) => ({ ...x, flying: true }));
       startTicker();
       return w.ships.length > 1 ? `${w.ships.length} ships are flying.` : `The ship flies on ${s.name}.`;
+    },
+    showAll: () => {
+      const w = active;
+      if (!w) return;
+      w.fitted = true;
+      fitView(w);
     },
     addShip: () => {
       const w = active ?? openWindow();
