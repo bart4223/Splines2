@@ -5,6 +5,8 @@ import * as d from "./document.ts";
 import { segments, SPLINE_TYPES, TYPE_NAMES } from "./geometry.ts";
 import { arcTable } from "./arclength.ts";
 import { SAMPLES } from "./samples.ts";
+import { PROFILES, PROFILE_NAMES } from "./easing.ts";
+import type { Profile } from "./easing.ts";
 import type { SplineType } from "./geometry.ts";
 
 /** What the commands need from the application: the current window and the list of windows. */
@@ -18,6 +20,14 @@ export type App = {
   fly(): string;
   stop(): string;
   setSpeed(speed: number): string;
+  setSpeedOf(ship: number, speed: number): string;
+  addShip(): string;
+  removeShip(): string;
+  setProfile(profile: Profile): string;
+  setCasteljau(on: boolean): string;
+  setCurvature(on: boolean): string;
+  exportPng(): string;
+  exportSvg(): string;
   save(): string;
   openFile(): string;
   openScript(): string;
@@ -81,6 +91,18 @@ export const COMMANDS: readonly Command[] = [
   { name: "File.Save", usage: "", help: "Save the current window as *.splines.json.", args: 0, run: (a) => a.save() },
   { name: "File.SaveScript", usage: "", help: "Save the active spline as a script.", args: 0, run: (a) => a.saveScript() },
   { name: "Script.Run", usage: "", help: "Pick a script file and run it.", args: 0, run: (a) => a.openScript() },
+  { name: "File.ExportPng", usage: "", help: "Save the current window as a picture.", args: 0, run: (a) => a.exportPng() },
+  { name: "File.ExportSvg", usage: "", help: "Save the splines of the current window as SVG.", args: 0, run: (a) => a.exportSvg() },
+  { name: "Ship.Add", usage: "", help: "Add a ship on the active spline; its ships keep equal distances.", args: 0, run: (a) => a.addShip() },
+  { name: "Ship.Remove", usage: "", help: "Remove the ship added last.", args: 0, run: (a) => a.removeShip() },
+  { name: "Ship.SetProfile", usage: "profile", help: "Speed along a lap: Linear, EaseIn, EaseOut or EaseInOut.", args: 1,
+    choices: PROFILES.map((p) => PROFILE_NAMES[p]),
+    run: (a, [name]) => {
+      const p = PROFILES.find((x) => x === name.toLowerCase());
+      if (!p) throw new Error(`Profile must be one of: ${PROFILES.map((x) => PROFILE_NAMES[x]).join(", ")}.`);
+      return a.setProfile(p);
+    } },
+  { name: "Ship.SetSpeedOf", usage: "n speed", help: "Give ship n its own speed.", args: 2, run: (a, [n, v]) => a.setSpeedOf(num(n), num(v)) },
   { name: "Ship.Fly", usage: "", help: "Start the ship on the active spline.", args: 0, run: (a) => a.fly() },
   { name: "Ship.SetSpeed", usage: "n", help: "Speed in pixels per second.", args: 1, run: (a, [n]) => a.setSpeed(num(n)) },
   { name: "Ship.Stop", usage: "", help: "Stop the ship where it is.", args: 0, run: (a) => a.stop() },
@@ -140,6 +162,10 @@ export const COMMANDS: readonly Command[] = [
     run: (a, [v]) => a.setAxes(onOff(v)) },
   { name: "Window.Stars", usage: "on|off", help: "Show a starry sky.", args: 1, choices: ["On", "Off"],
     run: (a, [v]) => a.setStars(onOff(v)) },
+  { name: "Window.Casteljau", usage: "on|off", help: "Animate the construction of De Casteljau.", args: 1, choices: ["On", "Off"],
+    run: (a, [v]) => a.setCasteljau(onOff(v)) },
+  { name: "Window.Curvature", usage: "on|off", help: "Show the curvature as a comb.", args: 1, choices: ["On", "Off"],
+    run: (a, [v]) => a.setCurvature(onOff(v)) },
   { name: "Window.Overlay", usage: "on|off", help: "Show the active points with all curve types.", args: 1, choices: ["On", "Off"],
     run: (a, [v]) => a.setOverlay(onOff(v)) },
   { name: "Window.ShowSpline", usage: "on|off", help: "Show or hide the splines while the ship flies.", args: 1, choices: ["On", "Off"],

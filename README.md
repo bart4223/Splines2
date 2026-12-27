@@ -2,7 +2,7 @@
 
 Splines is a spline lab: draw curves, calculate them and let a small spaceship fly along them. It is a new design in TypeScript, built as an installable artifact app like Grids.
 
-Status: Phase 3 (curve types, files, Mac app) is ready for testing. Open `dist/Splines.html` in a browser. See [ToDo.md](ToDo.md).
+Status: Phase 4 (several ships, De Casteljau, curvature, speed profiles, export) is ready for testing. Open `dist/Splines.html` in a browser. See [ToDo.md](ToDo.md).
 
 ## Starting point
 
@@ -22,15 +22,18 @@ The ship graphic is `id_1.png` (32 × 32 pixels) from [Asteroids](https://github
 
 ## Features
 
-Drawing, windows and console work since Phase 1, length and flight since Phase 2, further curve types, files and scripts since Phase 3.
+Drawing, windows and console work since Phase 1, length and flight since Phase 2, further curve types, files and scripts since Phase 3, the extras since Phase 4.
 
 - **Draw:** add, move and delete control points; the curve follows immediately. Open and closed paths.
 - **Calculate:** position, tangent and length. Catmull-Rom, Bézier, B-spline and natural cubic spline, also side by side in one window.
 - **Keep:** save and open `*.splines.json`, run command scripts.
-- **Fly:** the saucer from Asteroids keeps a constant speed and rotates with the path, cannon side first.
+- **Fly:** the saucer from Asteroids keeps a constant speed (or follows a speed profile) and rotates with the path, cannon side first.
+- **Look inside:** the construction of De Casteljau as an animation, the curvature as a comb with the smallest radius.
+- **Export:** the current window as PNG, its splines as SVG.
 - **Windows:** several windows, as in Grids and Clocks.
 - **Console:** a simple input line with history, following the pattern from Clocks.
-- **Not for now:** steering the ship by hand, 3D. Several ships follow later.
+- **Several ships:** up to 12 per window, at equal distances, each with its own speed if wanted.
+- **Not for now:** steering the ship by hand, 3D.
 
 ## Architecture
 
@@ -84,13 +87,19 @@ The commands follow the notation of Grids. A script is a text file with the same
 | `Spline.SetType BSpline` | change the curve type: CatmullRom, Bezier, BSpline, Natural | 3 |
 | `Window.Arrange` | tile all windows over the free area (button "Anordnen", Cmd+9 in the Mac app) | 3 |
 | `Window.ShowSpline Off` | hide the splines while the ship flies (checkbox "Bahn") | 3 |
-| `Window.Axes On` | coordinate system with grid (checkbox "Achsen"); origin top left, y grows downwards | 3 |
-| `Window.Stars On` | starry sky behind the splines (checkbox "Sterne") | 3 |
+| `Window.Axes On` | coordinate system with grid ("Achsen" in the menu "Anzeige"); origin top left, y grows downwards | 3 |
+| `Window.Stars On` | starry sky behind the splines ("Sternenhimmel" in the menu "Anzeige") | 3 |
 | `Window.Overlay On` | show the active points with all curve types | 3 |
 | `File.Save`, `File.Open` | save the window, open a file in a new window | 3 |
 | `Script.Run` | pick a script file and run it | 3 |
 | `File.SaveScript` | save the active spline as a script (`Name.txt`) | 3 |
 | `Application.ModernLook On` | switch the modern look | 3 |
+| `Ship.Add`, `Ship.Remove` | add a ship on the active spline or remove the last one (buttons "+" and "−") | 4 |
+| `Ship.SetSpeedOf 2 300` | give the second ship its own speed | 4 |
+| `Ship.SetProfile EaseInOut` | speed along a lap: Linear, EaseIn, EaseOut, EaseInOut | 4 |
+| `Window.Casteljau On` | animate the construction of De Casteljau | 4 |
+| `Window.Curvature On` | curvature comb and smallest radius | 4 |
+| `File.ExportPng`, `File.ExportSvg` | save the window as picture, its splines as SVG (list "Export …") | 4 |
 
 Tab or the right arrow takes the grey proposal, arrow up and down walk through the history. Several pasted lines run one after the other.
 
@@ -98,7 +107,15 @@ A script is checked completely before the first command runs, so a typing error 
 
 "Anordnen" lays all windows side by side. A window whose curves no longer fit shows them smaller; the coordinates stay as they are.
 
-`File.SaveScript` writes the active spline with points, handles, type and open or closed, followed by `Ship.SetSpeed` with the speed of the window and `Ship.Fly`. The script runs in a window that has no spline of that name; remove the `//` before `Window.New` to open a new one.
+`File.SaveScript` writes the active spline with points, handles, type and open or closed, followed by `Ship.SetSpeed` with the speed of the window, the speed profile, `Ship.Fly` and one `Ship.Add` for every further ship. The script runs in a window that has no spline of that name; remove the `//` before `Window.New` to open a new one.
+
+## Ships, construction and curvature
+
+- Ships added with `Ship.Add` are spread at equal distances. `Ship.Stop` and `Ship.Fly` act on all ships. `Ship.SetSpeed` sets the speed of the window and takes back own speeds.
+- A speed profile is an easing curve from time to distance, as `SplineInterpolator` does in JavaFX and Uniwork. A lap takes as long as without it. It is drawn in the lower right corner with one dot per ship. With a profile the ships are equally spaced in time, not in distance.
+- De Casteljau follows the first flying ship on the active spline; without one it runs along the path by itself.
+- The teeth of the curvature comb point away from the centre of the bend and are longer the tighter it is (cut off at a fixed length). Jumps show where the curvature is not continuous, for example at the points of a Catmull-Rom spline.
+- The speed profile is saved in files and scripts, own speeds of single ships are not.
 
 ## Curve types
 
@@ -111,7 +128,7 @@ A script is checked completely before the first command runs, so a typing error 
 
 ## File format
 
-`*.splines.json` holds the splines of one window with name, type, open or closed, points and handles, plus the active spline and the speed of the ship. Files are checked when opened.
+`*.splines.json` holds the splines of one window with name, type, open or closed, points and handles, plus the active spline, the speed of the ship and the speed profile. Files are checked when opened.
 
 ## Mac app
 
@@ -129,9 +146,11 @@ The toolbar is grouped into the panels Fenster, Datei, Spline, Bearbeiten, Schif
 | Undo / redo | Cmd+Z / Shift+Cmd+Z (Ctrl works too) |
 | Save / open | Cmd+S / Cmd+O |
 | Start / stop the ship | button "Fliegen" / "Stopp" |
-| Speed | field "Tempo", 1 to 2000 pixels per second |
+| Speed | field "Tempo", 1 to 2000 pixels per second; list next to it for the profile |
+| Add / remove a ship | buttons "+" / "−" |
+| Axes, stars, comparison, curvature, De Casteljau, modern look | menu "Anzeige" |
 
-The ship stays on the spline on which it started. At the end of a path it continues at the start. While points are moved it keeps its relative place. Without the checkbox "Bahn" only the ship is visible during the flight; the mouse changes nothing then, and the splines come back when the ship stops.
+A ship stays on the spline on which it started. At the end of a path it continues at the start. While points are moved it keeps its relative place. Without the checkbox "Bahn" only the ship is visible during the flight; the mouse changes nothing then, and the splines come back when the ship stops.
 
 ## Roadmap
 
@@ -145,7 +164,7 @@ Every phase ends with a usable version. Details and status are in [ToDo.md](ToDo
 Standards from earlier rebuilds:
 
 - Console with suggestions while typing and Tab completion (Phase 1)
-- Dark mode following the system setting (Phase 1), "Modern look" checkbox (Phase 3)
+- Dark mode following the system setting (Phase 1), "Modern look" in the menu "Anzeige" (Phase 3)
 - Several sample paths, e.g. circle, figure eight and slalom (Phase 2)
 - One wiki GIF per phase at the end
 

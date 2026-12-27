@@ -118,3 +118,10 @@ export function tangentAt(curve: readonly Cubic[], t: number): Vec {
   const d = (a: number, b: number, e: number, f: number) => 3 * v * v * (b - a) + 6 * v * u * (e - b) + 3 * u * u * (f - e);
   return { x: d(c[0].x, c[1].x, c[2].x, c[3].x), y: d(c[0].y, c[1].y, c[2].y, c[3].y) };
 }
+
+/** Second derivative at t. */
+export function secondDerivativeAt(curve: readonly Cubic[], t: number): Vec {
+  const { c, u } = locate(curve, t);
+  const d = (a: number, b: number, e: number, f: number) => 6 * (1 - u) * (e - 2 * b + a) + 6 * u * (f - 2 * e + b);
+  return { x: d(c[0].x, c[1].x, c[2].x, c[3].x), y: d(c[0].y, c[1].y, c[2].y, c[3].y) };
+}

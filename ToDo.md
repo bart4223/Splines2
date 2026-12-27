@@ -1,6 +1,6 @@
 # Splines – ToDo
 
-Status as of 2026-12-26: Phases 1 and 2 done, Phase 3 delivered, waiting for test
+Status as of 2026-12-26: Phases 1 to 3 done, Phase 4 delivered, waiting for test
 
 ## Milestones
 
@@ -9,8 +9,8 @@ Status as of 2026-12-26: Phases 1 and 2 done, Phase 3 delivered, waiting for tes
 | M0 Plan | The plan is approved | 0 | ✅ Done |
 | M1 Draw | Mouse and commands produce the same curve | 1 | ✅ Done |
 | M2 Fly | The ship keeps its speed, even in tight curves | 2 | ✅ Done |
-| M3 Mac app | Paths can be saved, loaded and flown in the installed app | 3 | 🟡 In test |
-| M4 Extras | Selected extras work | 4 | ⬜ Optional |
+| M3 Mac app | Paths can be saved, loaded and flown in the installed app | 3 | ✅ Done |
+| M4 Extras | Selected extras work | 4 | 🟡 In test |
 | M5 Wiki | One GIF per phase | 5 | ⬜ Open |
 
 ## Phase 0 – Preparation ✅
@@ -41,7 +41,7 @@ Status as of 2026-12-26: Phases 1 and 2 done, Phase 3 delivered, waiting for tes
 - [x] Sample paths: circle, figure eight, slalom (`Spline.Sample`)
 - [x] Tested by Bart4223
 
-## Phase 3 – Curve types, files and Mac app 🟡
+## Phase 3 – Curve types, files and Mac app ✅
 
 - [x] B-spline and natural cubic spline, `Spline.SetType`
 - [x] Overlay curve types (checkbox "Vergleich", `Window.Overlay`)
@@ -54,16 +54,18 @@ Status as of 2026-12-26: Phases 1 and 2 done, Phase 3 delivered, waiting for tes
 - [x] Toolbar grouped into panels
 - [x] Hide the splines while the ship flies (`Window.ShowSpline`)
 - [x] Coordinate system and starry sky (`Window.Axes`, `Window.Stars`)
-- [ ] Install as Mac app and verify (Bart4223)
+- [x] Install as Mac app and verify (Bart4223)
+- [x] Tested by Bart4223
+
+## Phase 4 – Optional 🟡
+
+- [x] Several ships (`Ship.Add`, `Ship.Remove`, `Ship.SetSpeedOf`)
+- [x] De Casteljau animation (`Window.Casteljau`)
+- [x] Curvature display (`Window.Curvature`)
+- [x] Speed profile with an easing curve (`Ship.SetProfile`)
+- [x] PNG and SVG export (`File.ExportPng`, `File.ExportSvg`)
+- [x] Display options moved into the menu "Anzeige"
 - [ ] Tested by Bart4223
-
-## Phase 4 – Optional ⬜
-
-- [ ] Several ships
-- [ ] De Casteljau animation
-- [ ] Curvature display
-- [ ] Speed profile with an easing curve
-- [ ] PNG or SVG export
 
 ## Phase 5 – Wiki ⬜
 

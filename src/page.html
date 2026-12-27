@@ -26,6 +26,11 @@
   .panel h2 { margin: 0; font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
   .line { display: flex; gap: 6px; align-items: center; min-height: 27px; }
   .line > button:only-child, #bFly { flex: 1; }
+  .menu { position: relative; }
+  .menu summary { list-style: none; cursor: pointer; padding: 3px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink); white-space: nowrap; }
+  .menu summary::-webkit-details-marker { display: none; }
+  .menu > div { position: fixed; z-index: 2147483647; display: flex; flex-direction: column; gap: 7px; padding: 9px 12px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 3px 12px rgba(0,0,0,.35); }
+  .modern .menu summary { background: var(--head); border-radius: 8px; padding: 4px 11px; }
   /* On narrower screens the panels wrap; without headings they take less height. */
   @media (max-width: 1200px) { .panel h2 { display: none; } .panel { padding-top: 7px; } }
   header input[type=number] { width: 66px; font: inherit; }
@@ -68,18 +73,25 @@
   <h1>Splines</h1>
   <section class="panel" aria-label="Fenster">
     <h2>Fenster</h2>
-      <div class="line"><button id="bWindow" type="button" title="Neues Fenster">Neu</button></div>
-      <div class="line"><button id="bArrange" type="button" title="Alle Fenster nebeneinander legen">Anordnen</button></div>
+      <div class="line"><button id="bWindow" type="button" title="Neues Fenster">Neu</button><button id="bArrange" type="button" title="Alle Fenster nebeneinander legen">Anordnen</button></div>
+      <div class="line"><details id="mView" class="menu"><summary>Anzeige ▾</summary><div>
+          <label title="Koordinatensystem"><input id="cAxes" type="checkbox"> Achsen</label>
+          <label title="Sternenhimmel"><input id="cStars" type="checkbox"> Sternenhimmel</label>
+          <label title="Vergleich der Kurvenarten"><input id="cOverlay" type="checkbox"> Vergleich der Kurven</label>
+          <label title="Krümmungskamm"><input id="cCurvature" type="checkbox"> Krümmung</label>
+          <label title="Konstruktion nach De Casteljau"><input id="cCasteljau" type="checkbox"> De Casteljau</label>
+          <label title="Modern look"><input id="cModern" type="checkbox"> Modern look</label>
+      </div></details><button id="bConsole" type="button">Konsole</button></div>
   </section>
   <section class="panel" aria-label="Datei">
     <h2>Datei</h2>
       <div class="line"><button id="bOpen" type="button" title="Cmd+O">Öffnen …</button><button id="bSave" type="button" title="Cmd+S">Speichern</button></div>
-      <div class="line"><button id="bScript" type="button">Skript …</button><button id="bSaveScript" type="button" title="Aktiven Spline als Skript speichern">Als Skript</button><input id="fileOpen" type="file" accept=".json" multiple hidden><input id="fileScript" type="file" accept=".txt" hidden></div>
+      <div class="line"><button id="bScript" type="button">Skript …</button><button id="bSaveScript" type="button" title="Aktiven Spline als Skript speichern">Als Skript</button><select id="sExport" aria-label="Exportieren" title="Aktuelles Fenster exportieren"><option value="">Export …</option><option value="Png">PNG</option><option value="Svg">SVG</option></select><input id="fileOpen" type="file" accept=".json" multiple hidden><input id="fileScript" type="file" accept=".txt" hidden></div>
   </section>
   <section class="panel" aria-label="Spline">
     <h2>Spline</h2>
-      <div class="line"><label>Neu als <select id="sType"><option value="CatmullRom">Catmull-Rom</option><option value="Bezier">Bézier</option><option value="BSpline">B-Spline</option><option value="Natural">Natürlich</option></select></label><button id="bSpline" type="button" title="Neuer Spline" aria-label="Neuer Spline">+</button><select id="sSample" aria-label="Beispiel"><option value="">Beispiel …</option><option value="Circle">Kreis</option><option value="Eight">Acht</option><option value="Slalom">Slalom</option></select></div>
-      <div class="line"><label>Aktiv <select id="sSpline"></select></label><label>Typ <select id="sActiveType"><option value="CatmullRom">Catmull-Rom</option><option value="Bezier">Bézier</option><option value="BSpline">B-Spline</option><option value="Natural">Natürlich</option></select></label><label><input id="cClosed" type="checkbox"> geschlossen</label></div>
+      <div class="line"><label title="Art des neuen Splines">Neu <select id="sType"><option value="CatmullRom">Catmull-Rom</option><option value="Bezier">Bézier</option><option value="BSpline">B-Spline</option><option value="Natural">Natürlich</option></select></label><button id="bSpline" type="button" title="Neuer Spline" aria-label="Neuer Spline">+</button><select id="sSample" aria-label="Beispiel"><option value="">Beispiel …</option><option value="Circle">Kreis</option><option value="Eight">Acht</option><option value="Slalom">Slalom</option></select></div>
+      <div class="line"><label>Aktiv <select id="sSpline"></select></label><label>Typ <select id="sActiveType"><option value="CatmullRom">Catmull-Rom</option><option value="Bezier">Bézier</option><option value="BSpline">B-Spline</option><option value="Natural">Natürlich</option></select></label><label title="Spline geschlossen"><input id="cClosed" type="checkbox"> zu</label></div>
   </section>
   <section class="panel" aria-label="Bearbeiten">
     <h2>Bearbeiten</h2>
@@ -88,13 +100,8 @@
   </section>
   <section class="panel" aria-label="Schiff">
     <h2>Schiff</h2>
-      <div class="line"><button id="bFly" type="button">Fliegen</button><label title="Spline während des Flugs anzeigen"><input id="cPath" type="checkbox" checked> Bahn</label></div>
-      <div class="line"><label>Tempo <input id="iSpeed" type="number" min="1" max="2000" step="10" value="150"> px/s</label></div>
-  </section>
-  <section class="panel" aria-label="Ansicht">
-    <h2>Ansicht</h2>
-      <div class="line"><label title="Koordinatensystem"><input id="cAxes" type="checkbox"> Achsen</label><label title="Sternenhimmel"><input id="cStars" type="checkbox"> Sterne</label><button id="bConsole" type="button">Konsole</button></div>
-      <div class="line"><label><input id="cOverlay" type="checkbox"> Vergleich</label><label><input id="cModern" type="checkbox"> Modern look</label></div>
+      <div class="line"><button id="bFly" type="button">Fliegen</button><button id="bAddShip" type="button" title="Schiff hinzufügen" aria-label="Schiff hinzufügen">+</button><button id="bRemoveShip" type="button" title="Letztes Schiff entfernen" aria-label="Schiff entfernen">−</button><label title="Spline während des Flugs anzeigen"><input id="cPath" type="checkbox" checked> Bahn</label></div>
+      <div class="line"><label title="Pixel pro Sekunde">Tempo <input id="iSpeed" type="number" min="1" max="2000" step="10" value="150"></label><select id="sProfile" aria-label="Tempoprofil" title="Tempo über eine Runde"><option value="Linear">gleichmäßig</option><option value="EaseIn">Ease in</option><option value="EaseOut">Ease out</option><option value="EaseInOut">Ease in/out</option></select></div>
   </section>
 </header>
 <main id="desk"></main>

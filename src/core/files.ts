@@ -3,6 +3,8 @@
 import { emptyDoc, addPoint, newSpline, selectSpline, setClosed, setHandle } from "./document.ts";
 import { SPLINE_TYPES } from "./geometry.ts";
 import { checkSpeed, DEFAULT_SPEED } from "./ship.ts";
+import { PROFILES } from "./easing.ts";
+import type { Profile } from "./easing.ts";
 import type { Doc } from "./document.ts";
 import type { SplineType, Vec } from "./geometry.ts";
 
@@ -10,16 +12,16 @@ export const FILE_SUFFIX = ".splines.json";
 export const MAX_SPLINES = 200;
 export const MAX_POINTS = 10_000;
 
-export type FileContent = { doc: Doc; speed: number };
+export type FileContent = { doc: Doc; speed: number; profile?: Profile };
 
-export function toJson({ doc, speed }: FileContent): string {
+export function toJson({ doc, speed, profile = "linear" }: FileContent): string {
   const splines = doc.splines.map((s) => ({
     name: s.name,
     type: s.type,
     closed: s.closed,
     points: s.points.map(({ x, y, handle }) => (handle ? { x, y, handle } : { x, y })),
   }));
-  return JSON.stringify({ format: "splines", version: 1, speed, active: doc.active, splines }, null, 2) + "\n";
+  return JSON.stringify({ format: "splines", version: 1, speed, ...(profile === "linear" ? {} : { profile }), active: doc.active, splines }, null, 2) + "\n";
 }
 
 type Obj = Record<string, unknown>;
@@ -77,5 +79,7 @@ export function fromJson(text: string): FileContent {
     doc = setClosed(doc, s.closed === true);
   }
   if (typeof root.active === "string" && root.active) doc = selectSpline(doc, root.active);
-  return { doc, speed: root.speed === undefined ? DEFAULT_SPEED : checkSpeed(Number(root.speed)) };
+  const profile = root.profile === undefined ? "linear" : PROFILES.find((p) => p === root.profile);
+  if (!profile) throw new Error(`Unknown speed profile: ${String(root.profile)}.`);
+  return { doc, profile, speed: root.speed === undefined ? DEFAULT_SPEED : checkSpeed(Number(root.speed)) };
 }

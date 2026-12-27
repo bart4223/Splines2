@@ -2,6 +2,8 @@
 
 import { execute, parse } from "./commands.ts";
 import { TYPE_NAMES } from "./geometry.ts";
+import { PROFILE_NAMES } from "./easing.ts";
+import type { Profile } from "./easing.ts";
 import type { App } from "./commands.ts";
 import type { Spline } from "./document.ts";
 
@@ -32,7 +34,7 @@ export function runScript(app: App, text: string): Run {
  * A script that builds this spline again, in a window that has no spline of this name, sets the speed of
  * the ship and lets it fly.
  */
-export function scriptOf(s: Spline, speed: number): string {
+export function scriptOf(s: Spline, speed: number, extra: { profile?: Profile; ships?: number } = {}): string {
   // Only a Bézier spline takes handles, so a spline with stored handles starts as one.
   const handles = s.points.some((p) => p.handle);
   const lines = [
@@ -46,6 +48,10 @@ export function scriptOf(s: Spline, speed: number): string {
   if (s.closed) lines.push("Spline.Close");
   lines.push(`Ship.SetSpeed ${speed}`);
   // The ship needs a path of at least two points; otherwise the script would end with an error.
-  if (s.points.length > 1) lines.push("Ship.Fly");
+  if (extra.profile && extra.profile !== "linear") lines.push(`Ship.SetProfile ${PROFILE_NAMES[extra.profile]}`);
+  if (s.points.length > 1) {
+    lines.push("Ship.Fly");
+    for (let i = 1; i < (extra.ships ?? 1); i++) lines.push("Ship.Add");
+  }
   return lines.join("\n") + "\n";
 }

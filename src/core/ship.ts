@@ -8,7 +8,11 @@ export type Ship = {
   length: number;
   angle: number;
   flying: boolean;
+  /** Own speed; without it the ship flies at the speed of the window. */
+  speed?: number;
 };
+
+export const MAX_SHIPS = 12;
 
 export const DEFAULT_SPEED = 150;
 export const MIN_SPEED = 1;
@@ -22,6 +26,14 @@ export function checkSpeed(speed: number): number {
 }
 
 export const newShip = (spline: string): Ship => ({ spline, s: 0, length: 0, angle: 0, flying: true });
+
+/** Places all ships of one spline at equal distances, starting from the first of them. */
+export function spread(ships: readonly Ship[], spline: string, length: number): Ship[] {
+  const on = ships.filter((x) => x.spline === spline);
+  if (on.length < 2 || length <= 0) return [...ships];
+  const base = on[0].length > 0 ? (on[0].s * length) / on[0].length : on[0].s;
+  return ships.map((x) => (x.spline === spline ? { ...x, s: (base + (on.indexOf(x) * length) / on.length) % length, length } : x));
+}
 
 /** Moves the ship by speed * seconds. At the end of a path, open or closed, it continues at the start. */
 export function advance(ship: Ship, length: number, speed: number, seconds: number): Ship {

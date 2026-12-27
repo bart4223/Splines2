@@ -10,9 +10,14 @@ type Win = {
   history: c.History;
   selected: number | null; // id of the selected point
   drag: Drag | null;
-  /** Prepared for several ships; for now a window has at most one. */
+  /** Ships keep flying on their spline; new ones join the active spline. */
   ships: c.Ship[];
   speed: number;
+  profile: c.Profile;
+  casteljau: boolean;
+  curvature: boolean;
+  /** Seconds of the construction animation, used while no ship flies on the active spline. */
+  clock: number;
   /** Base name of the file the window was opened from or saved to. */
   name: string | null;
   /** The document as it was last loaded or saved; anything else is lost on closing. */
@@ -137,6 +142,98 @@ function drawAxes(g: CanvasRenderingContext2D, view: c.View, color: (name: strin
   g.globalAlpha = 1;
 }
 
+/** Distance on the path of a ship: its place in the lap, bent by the speed profile. */
+function distanceOf(w: Win, ship: c.Ship, length: number): number {
+  const at = ship.length > 0 ? (ship.s * length) / ship.length : ship.s;
+  return length > 0 ? c.ease(w.profile, at / length) * length : 0;
+}
+
+/** Teeth at right angles to the curve, as long as the curve is bent; they point away from the centre of the bend. */
+function drawComb(g: CanvasRenderingContext2D, curve: c.Cubic[], color: string, k: number): number {
+  let tightest = 0;
+  g.strokeStyle = color;
+  g.lineWidth = 1 / k;
+  g.globalAlpha = 0.6;
+  for (let seg = 0; seg < curve.length; seg++) {
+    const tips: c.Vec[] = [];
+    for (let i = 0; i <= 24; i++) {
+      // Just inside the segment, so that a jump of the curvature at a point stays visible.
+      const t = seg + Math.min(0.999, Math.max(0.001, i / 24));
+      const bend = c.curvatureAt(curve, t);
+      tightest = Math.max(tightest, Math.abs(bend));
+      const p = c.positionAt(curve, t), d = c.tangentAt(curve, t);
+      const v = Math.hypot(d.x, d.y) || 1;
+      const len = Math.max(-60, Math.min(60, bend * 2800)) / k;
+      const tip = { x: p.x + (d.y / v) * len, y: p.y - (d.x / v) * len };
+      tips.push(tip);
+      g.beginPath();
+      g.moveTo(p.x, p.y);
+      g.lineTo(tip.x, tip.y);
+      g.stroke();
+    }
+    g.beginPath();
+    for (const p of tips) g.lineTo(p.x, p.y);
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+  return tightest;
+}
+
+const constructing = (w: Win) => {
+  const s = activeOf(shown(w));
+  return w.casteljau && !pathHidden(w) && !!s && s.points.length > 1;
+};
+
+/** Construction of De Casteljau: at the first ship on the spline, otherwise running along by itself. */
+function drawCasteljau(g: CanvasRenderingContext2D, w: Win, s: c.Spline, color: (name: string) => string, k: number): string {
+  const { curve, table } = pathOf(s);
+  const ship = w.ships.find((x) => x.spline === s.name && x.flying);
+  const t = ship ? c.tAt(table, distanceOf(w, ship, table.length)) : (w.clock / 2.5) % curve.length;
+  const seg = Math.min(curve.length - 1, Math.floor(t));
+  const levels = c.casteljau(curve[seg], t - seg);
+  const colors = [color("--line"), color("--t-bezier"), color("--t-bspline"), color("--handle")];
+  levels.forEach((points, level) => {
+    g.strokeStyle = g.fillStyle = colors[level];
+    g.lineWidth = 1.5 / k;
+    g.beginPath();
+    for (const p of points) g.lineTo(p.x, p.y);
+    g.stroke();
+    for (const p of points) {
+      g.beginPath();
+      g.arc(p.x, p.y, (level === 3 ? 6 : 3) / k, 0, 7);
+      g.fill();
+    }
+  });
+  return `Segment ${seg + 1}, t = ${(t - seg).toFixed(2)}`;
+}
+
+/** Easing curve in the lower right corner: time of a lap to the right, distance upwards. */
+function drawProfile(g: CanvasRenderingContext2D, w: Win, color: (name: string) => string, width: number, height: number): void {
+  const size = 72, x = width - size - 10, y = height - size - 10;
+  const px = (time: number) => x + time * size;
+  const py = (time: number) => y + size - c.ease(w.profile, time) * size;
+  g.strokeStyle = color("--line");
+  g.lineWidth = 1;
+  g.strokeRect(x, y, size, size);
+  g.strokeStyle = color("--curve");
+  g.lineWidth = 2;
+  g.beginPath();
+  for (let i = 0; i <= 36; i++) g.lineTo(px(i / 36), py(i / 36));
+  g.stroke();
+  g.fillStyle = color("--handle");
+  for (const ship of w.ships) {
+    if (ship.length <= 0) continue;
+    g.beginPath();
+    g.arc(px(ship.s / ship.length), py(ship.s / ship.length), 3.5, 0, 7);
+    g.fill();
+  }
+  g.fillStyle = color("--ink");
+  g.font = "11px system-ui, sans-serif";
+  g.textAlign = "right";
+  g.fillText(c.PROFILE_NAMES[w.profile], x + size, y - 5);
+  g.textAlign = "left";
+}
+
 const say = (text: string) => { $("status").textContent = text; };
 const shown = (w: Win) => w.drag?.preview ?? w.history.doc;
 const activeOf = (doc: c.Doc) => (doc.active === null ? undefined : c.findSpline(doc, doc.active));
@@ -173,6 +270,7 @@ function draw(w: Win): void {
     g.restore();
   }
   const doc = shown(w);
+  const notes: string[] = [];
 
   for (const s of pathHidden(w) ? [] : doc.splines) {
     const on = s.name === doc.active;
@@ -189,6 +287,10 @@ function draw(w: Win): void {
       if (s.closed) g.closePath();
       g.stroke();
       g.setLineDash([]);
+    }
+    if (on && w.curvature && curve.length) {
+      const tightest = drawComb(g, curve, color("--handle"), k);
+      notes.push(tightest > 1e-6 ? `kleinster Radius ${Math.round(1 / tightest)} px` : "keine Krümmung");
     }
     g.strokeStyle = color(on && w.overlay ? `--t-${s.type}` : "--curve");
     g.lineWidth = (on && w.overlay ? 3 : 2) / k;
@@ -215,7 +317,17 @@ function draw(w: Win): void {
     });
   }
   g.globalAlpha = 1;
+  const current = activeOf(doc);
+  if (current && constructing(w)) notes.push(drawCasteljau(g, w, current, color, k));
   drawShips(g, w, doc, color("--halo"));
+  // Corner information in screen coordinates.
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (w.profile !== "linear") drawProfile(g, w, color, width, height);
+  g.fillStyle = color("--ink");
+  g.font = "11px system-ui, sans-serif";
+  g.textAlign = "right";
+  notes.forEach((text, i) => g.fillText(text, width - 8, (w.axes ? 28 : 16) + i * 15));
+  g.textAlign = "left";
 }
 
 function drawShips(g: CanvasRenderingContext2D, w: Win, doc: c.Doc, halo: string): void {
@@ -224,7 +336,7 @@ function drawShips(g: CanvasRenderingContext2D, w: Win, doc: c.Doc, halo: string
     const s = c.findSpline(doc, ship.spline);
     if (!s || s.points.length < 2) continue;
     const { curve, table } = pathOf(s);
-    const at = ship.length > 0 ? (ship.s * table.length) / ship.length : ship.s;
+    const at = distanceOf(w, ship, table.length);
     const { pos, angle } = c.poseAt(curve, table, at, ship.angle);
     ship.angle = angle;
     // The cannon of the saucer points to the right, which is angle 0.
@@ -248,14 +360,15 @@ function tick(time: number): void {
   lastTime = time;
   let flying = false;
   for (const w of wins) {
-    if (!w.ships.some((s) => s.flying)) continue;
+    if (!w.ships.some((s) => s.flying) && !constructing(w)) continue;
+    w.clock += seconds;
     const doc = shown(w);
     w.ships = w.ships.map((ship) => {
       const s = c.findSpline(doc, ship.spline);
       if (!s) return { ...ship, flying: false };
-      return c.advance(ship, s.points.length < 2 ? 0 : pathOf(s).table.length, w.speed, seconds);
+      return c.advance(ship, s.points.length < 2 ? 0 : pathOf(s).table.length, ship.speed ?? w.speed, seconds);
     });
-    flying ||= w.ships.some((s) => s.flying);
+    flying ||= w.ships.some((s) => s.flying) || constructing(w);
     draw(w);
   }
   frame = flying ? requestAnimationFrame(tick) : 0;
@@ -287,11 +400,17 @@ function syncToolbar(): void {
   const flying = !!active?.ships.some((x) => x.flying);
   $<HTMLButtonElement>("bFly").textContent = flying ? "Stopp" : "Fliegen";
   $<HTMLButtonElement>("bFly").disabled = !flying && (s?.points.length ?? 0) < 2;
+  $<HTMLInputElement>("cCurvature").checked = !!active?.curvature;
+  $<HTMLInputElement>("cCasteljau").checked = !!active?.casteljau;
+  $<HTMLSelectElement>("sProfile").value = c.PROFILE_NAMES[active?.profile ?? "linear"];
+  $<HTMLButtonElement>("bAddShip").disabled = (s?.points.length ?? 0) < 2 || (active?.ships.length ?? 0) >= c.MAX_SHIPS;
+  $<HTMLButtonElement>("bRemoveShip").disabled = !active?.ships.length;
   const speed = $<HTMLInputElement>("iSpeed");
   if (document.activeElement !== speed) speed.value = String(active?.speed ?? c.DEFAULT_SPEED);
 }
 
 function refresh(): void {
+  if (wins.some(constructing)) startTicker();
   for (const w of wins) {
     const s = activeOf(shown(w));
     w.title.textContent = `Fenster ${w.no}` + (w.name ? ` · ${w.name}` : "") + (s ? ` · ${s.name} (${s.points.length})` : "");
@@ -389,7 +508,7 @@ function openWindow(doc: c.Doc = c.emptyDoc(), name: string | null = null): Win 
   el.innerHTML = `<div class="wh"><b></b><button type="button" title="Fenster schließen">×</button></div><canvas></canvas>`;
   const head = el.querySelector<HTMLElement>(".wh")!;
   const close = head.querySelector("button")!;
-  const w: Win = { no, el, canvas: el.querySelector("canvas")!, title: head.querySelector("b")!, history: new c.History(doc), selected: null, drag: null, ships: [], speed: c.DEFAULT_SPEED, name, saved: doc, overlay: false, axes: false, stars: false, showPath: true, view: c.IDENTITY, fitted: false };
+  const w: Win = { no, el, canvas: el.querySelector("canvas")!, title: head.querySelector("b")!, history: new c.History(doc), selected: null, drag: null, ships: [], speed: c.DEFAULT_SPEED, profile: "linear", casteljau: false, curvature: false, clock: 0, name, saved: doc, overlay: false, axes: false, stars: false, showPath: true, view: c.IDENTITY, fitted: false };
   wins.push(w);
   desk.append(el);
   el.addEventListener("pointerdown", () => focus(w));
@@ -459,9 +578,9 @@ let downloads: any = null;
 const safeName = (name: string) => name.replace(/[^\p{L}\p{N} ._-]/gu, "_");
 
 /** Saves through Claude; outside Claude as an ordinary browser download. True when it worked. */
-async function offer(filename: string, text: string, type: string): Promise<boolean> {
+async function offer(filename: string, content: string | Blob, type: string): Promise<boolean> {
   try {
-    const data = new Blob([text], { type });
+    const data = typeof content === "string" ? new Blob([content], { type }) : content;
     if (downloads) await downloads.save({ filename, data });
     else if (!(window as any).claude) {
       const a = document.createElement("a");
@@ -481,7 +600,7 @@ async function offer(filename: string, text: string, type: string): Promise<bool
 async function save(w: Win): Promise<void> {
   const doc = w.history.doc;
   const base = safeName(w.name ?? `Fenster${w.no}`);
-  if (await offer(base + c.FILE_SUFFIX, c.toJson({ doc, speed: w.speed }), "application/json")) {
+  if (await offer(base + c.FILE_SUFFIX, c.toJson({ doc, speed: w.speed, profile: w.profile }), "application/json")) {
     w.saved = doc;
     w.name = base;
   }
@@ -506,9 +625,10 @@ function onPick(id: string, handler: (name: string, text: string) => void): void
 }
 
 function openContent(name: string, text: string): void {
-  const { doc, speed } = c.fromJson(text);
+  const { doc, speed, profile } = c.fromJson(text);
   const w = openWindow(doc, name.replace(/(\.splines)?\.json$/i, ""));
   w.speed = speed;
+  w.profile = profile ?? "linear";
   report(`${name} opened.`);
 }
 
@@ -536,6 +656,35 @@ function applyModern(on: boolean): void {
   refresh();
 }
 
+/** Ships whose spline has been deleted are forgotten. */
+const living = (w: Win) => w.ships.filter((x) => c.findSpline(w.history.doc, x.spline));
+function checkRoom(w: Win): void {
+  if (w.ships.length >= c.MAX_SHIPS) throw new Error(`A window has at most ${c.MAX_SHIPS} ships.`);
+}
+
+/** The first colour that is not transparent, from the canvas outwards. */
+function backgroundOf(w: Win): string {
+  for (let el: Element | null = w.canvas; el; el = el.parentElement) {
+    const colour = getComputedStyle(el).backgroundColor;
+    if (colour !== "transparent" && colour !== "rgba(0, 0, 0, 0)") return colour;
+  }
+  return "#fff";
+}
+
+async function exportPng(w: Win): Promise<void> {
+  draw(w);
+  const picture = document.createElement("canvas");
+  picture.width = w.canvas.width;
+  picture.height = w.canvas.height;
+  const g = picture.getContext("2d")!;
+  g.fillStyle = backgroundOf(w);
+  g.fillRect(0, 0, picture.width, picture.height);
+  g.drawImage(w.canvas, 0, 0);
+  const blob = await new Promise<Blob | null>((done) => picture.toBlob(done, "image/png"));
+  if (!blob) return report("The picture could not be made.", false);
+  await offer(`${safeName(w.name ?? `Fenster${w.no}`)}.png`, blob, "image/png");
+}
+
 const app: c.App = {
   history: () => (active ?? openWindow()).history,
   newWindow: () => `Fenster ${openWindow().no} opened.`,
@@ -551,7 +700,8 @@ const app: c.App = {
   saveScript: () => {
     const w = active ?? openWindow();
     const s = c.activeSpline(w.history.doc);
-    void offer(`${safeName(s.name)}.txt`, c.scriptOf(s, w.speed), "text/plain").then(refresh);
+    const ships = w.ships.filter((x) => x.spline === s.name).length;
+    void offer(`${safeName(s.name)}.txt`, c.scriptOf(s, w.speed, { profile: w.profile, ships }), "text/plain").then(refresh);
     return "";
   },
   openScript: () => {
@@ -603,10 +753,64 @@ const app: c.App = {
     const w = active ?? openWindow();
     const s = c.activeSpline(w.history.doc);
     if (s.points.length < 2) throw new Error("The ship needs a path of at least two points.");
-    const old = w.ships.find((x) => x.spline === s.name);
-    w.ships = [old ? { ...old, flying: true } : c.newShip(s.name)];
+    w.ships = living(w);
+    if (!w.ships.some((x) => x.spline === s.name)) {
+      checkRoom(w);
+      w.ships.push(c.newShip(s.name));
+    }
+    w.ships = w.ships.map((x) => ({ ...x, flying: true }));
     startTicker();
-    return `The ship flies on ${s.name}.`;
+    return w.ships.length > 1 ? `${w.ships.length} ships are flying.` : `The ship flies on ${s.name}.`;
+  },
+  addShip: () => {
+    const w = active ?? openWindow();
+    const s = c.activeSpline(w.history.doc);
+    if (s.points.length < 2) throw new Error("The ship needs a path of at least two points.");
+    w.ships = living(w);
+    checkRoom(w);
+    w.ships = c.spread([...w.ships, c.newShip(s.name)], s.name, pathOf(s).table.length).map((x) => ({ ...x, flying: true }));
+    startTicker();
+    return `Ship ${w.ships.length} flies on ${s.name}.`;
+  },
+  removeShip: () => {
+    const w = active;
+    if (!w?.ships.length) return "There is no ship.";
+    const gone = w.ships.at(-1)!;
+    const s = c.findSpline(w.history.doc, gone.spline);
+    w.ships = w.ships.slice(0, -1);
+    if (s && s.points.length > 1) w.ships = c.spread(w.ships, s.name, pathOf(s).table.length);
+    return `${w.ships.length} ship(s) left.`;
+  },
+  setSpeedOf: (n, speed) => {
+    const w = active;
+    if (!w?.ships[n - 1]) throw new Error(`No ship ${n}. Ships: ${w?.ships.length ?? 0}.`);
+    w.ships[n - 1] = { ...w.ships[n - 1], speed: c.checkSpeed(speed) };
+    return `Ship ${n}: speed ${speed} px/s.`;
+  },
+  setProfile: (profile) => {
+    (active ?? openWindow()).profile = profile;
+    return `Speed profile ${c.PROFILE_NAMES[profile]}.`;
+  },
+  setCasteljau: (on) => {
+    (active ?? openWindow()).casteljau = on;
+    return `De Casteljau ${on ? "on" : "off"}.`;
+  },
+  setCurvature: (on) => {
+    (active ?? openWindow()).curvature = on;
+    return `Curvature ${on ? "on" : "off"}.`;
+  },
+  exportPng: () => {
+    void exportPng(active ?? openWindow());
+    return "";
+  },
+  exportSvg: () => {
+    const w = active ?? openWindow();
+    draw(w); // makes sure the canvas carries the colours of its current look
+    const css = getComputedStyle(w.canvas);
+    const color = (name: string) => css.getPropertyValue(name).trim();
+    const svg = c.toSvg(w.history.doc, { background: backgroundOf(w), curve: color("--curve"), point: color("--point"), ink: color("--ink") });
+    void offer(`${safeName(w.name ?? `Fenster${w.no}`)}.svg`, svg, "image/svg+xml");
+    return "";
   },
   stop: () => {
     const w = active;
@@ -617,6 +821,7 @@ const app: c.App = {
   setSpeed: (speed) => {
     const w = active ?? openWindow();
     w.speed = c.checkSpeed(speed);
+    w.ships = w.ships.map(({ speed: _own, ...ship }) => ship);
     return `Speed ${speed} px/s.`;
   },
 };
@@ -675,6 +880,27 @@ $("iSpeed").addEventListener("change", () => {
   const input = $<HTMLInputElement>("iSpeed");
   run(`Ship.SetSpeed ${input.value || 0}`);
   input.value = String(active?.speed ?? c.DEFAULT_SPEED);
+});
+$("bAddShip").addEventListener("click", () => run("Ship.Add"));
+$("bRemoveShip").addEventListener("click", () => run("Ship.Remove"));
+$("sProfile").addEventListener("change", () => run(`Ship.SetProfile ${$<HTMLSelectElement>("sProfile").value}`));
+$("cCurvature").addEventListener("change", () => run(`Window.Curvature ${$<HTMLInputElement>("cCurvature").checked ? "On" : "Off"}`));
+$("cCasteljau").addEventListener("change", () => run(`Window.Casteljau ${$<HTMLInputElement>("cCasteljau").checked ? "On" : "Off"}`));
+// The display menu closes on a click elsewhere and on Escape.
+const menu = $<HTMLDetailsElement>("mView");
+// Placed below its button, but always inside the window.
+menu.addEventListener("toggle", () => {
+  if (!menu.open) return;
+  const box = menu.querySelector<HTMLElement>("div")!, at = menu.getBoundingClientRect();
+  box.style.left = `${Math.max(4, Math.min(at.left, document.documentElement.clientWidth - box.offsetWidth - 4))}px`;
+  box.style.top = `${at.bottom + 4}px`;
+});
+document.addEventListener("pointerdown", (e) => { if (!menu.contains(e.target as Node)) menu.open = false; }, true);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") menu.open = false; });
+$("sExport").addEventListener("change", () => {
+  const select = $<HTMLSelectElement>("sExport");
+  if (select.value) run(`File.Export${select.value}`);
+  select.value = "";
 });
 $("sSample").addEventListener("change", () => {
   const select = $<HTMLSelectElement>("sSample");
@@ -778,6 +1004,8 @@ function icon(): string {
       item("Öffnen … (⌘O)", "File.Open"),
       item("Speichern (⌘S)", "File.Save"),
       item("Spline als Skript speichern", "File.SaveScript"),
+      item("Als PNG exportieren", "File.ExportPng"),
+      item("Als SVG exportieren", "File.ExportSvg"),
       { type: "separator" },
       item("Skript ausführen …", "Script.Run"),
     ] },
@@ -786,6 +1014,8 @@ function icon(): string {
       item("Rückgängig (⌘Z)", "Edit.Undo"),
       item("Wiederholen (Umschalt+⌘Z)", "Edit.Redo"),
       { type: "separator" },
+      item("Schiff hinzufügen", "Ship.Add"),
+      item("Schiff entfernen", "Ship.Remove"),
       item("Fliegen", "Ship.Fly"),
       item("Stopp", "Ship.Stop"),
     ] },
@@ -795,6 +1025,8 @@ function icon(): string {
       { label: "Bahn im Flug ein/aus", click: () => run(`Window.ShowSpline ${active?.showPath === false ? "On" : "Off"}`) },
       { label: "Koordinatensystem ein/aus", click: () => run(`Window.Axes ${active?.axes ? "Off" : "On"}`) },
       { label: "Sternenhimmel ein/aus", click: () => run(`Window.Stars ${active?.stars ? "Off" : "On"}`) },
+      { label: "Krümmung ein/aus", click: () => run(`Window.Curvature ${active?.curvature ? "Off" : "On"}`) },
+      { label: "De Casteljau ein/aus", click: () => run(`Window.Casteljau ${active?.casteljau ? "Off" : "On"}`) },
       { label: "Vergleich ein/aus", click: () => run(`Window.Overlay ${active?.overlay ? "Off" : "On"}`) },
       { label: "Modern look ein/aus", click: () => run(`Application.ModernLook ${$<HTMLInputElement>("cModern").checked ? "Off" : "On"}`) },
     ] },

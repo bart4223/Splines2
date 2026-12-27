@@ -26,6 +26,11 @@
   .panel h2 { margin: 0; font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
   .line { display: flex; gap: 6px; align-items: center; min-height: 27px; }
   .line > button:only-child, #bFly { flex: 1; }
+  .menu { position: relative; }
+  .menu summary { list-style: none; cursor: pointer; padding: 3px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink); white-space: nowrap; }
+  .menu summary::-webkit-details-marker { display: none; }
+  .menu > div { position: fixed; z-index: 2147483647; display: flex; flex-direction: column; gap: 7px; padding: 9px 12px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 3px 12px rgba(0,0,0,.35); }
+  .modern .menu summary { background: var(--head); border-radius: 8px; padding: 4px 11px; }
   /* On narrower screens the panels wrap; without headings they take less height. */
   @media (max-width: 1200px) { .panel h2 { display: none; } .panel { padding-top: 7px; } }
   header input[type=number] { width: 66px; font: inherit; }
@@ -68,18 +73,25 @@
   <h1>Splines</h1>
   <section class="panel" aria-label="Fenster">
     <h2>Fenster</h2>
-      <div class="line"><button id="bWindow" type="button" title="Neues Fenster">Neu</button></div>
-      <div class="line"><button id="bArrange" type="button" title="Alle Fenster nebeneinander legen">Anordnen</button></div>
+      <div class="line"><button id="bWindow" type="button" title="Neues Fenster">Neu</button><button id="bArrange" type="button" title="Alle Fenster nebeneinander legen">Anordnen</button></div>
+      <div class="line"><details id="mView" class="menu"><summary>Anzeige ▾</summary><div>
+          <label title="Koordinatensystem"><input id="cAxes" type="checkbox"> Achsen</label>
+          <label title="Sternenhimmel"><input id="cStars" type="checkbox"> Sternenhimmel</label>
+          <label title="Vergleich der Kurvenarten"><input id="cOverlay" type="checkbox"> Vergleich der Kurven</label>
+          <label title="Krümmungskamm"><input id="cCurvature" type="checkbox"> Krümmung</label>
+          <label title="Konstruktion nach De Casteljau"><input id="cCasteljau" type="checkbox"> De Casteljau</label>
+          <label title="Modern look"><input id="cModern" type="checkbox"> Modern look</label>
+      </div></details><button id="bConsole" type="button">Konsole</button></div>
   </section>
   <section class="panel" aria-label="Datei">
     <h2>Datei</h2>
       <div class="line"><button id="bOpen" type="button" title="Cmd+O">Öffnen …</button><button id="bSave" type="button" title="Cmd+S">Speichern</button></div>
-      <div class="line"><button id="bScript" type="button">Skript …</button><button id="bSaveScript" type="button" title="Aktiven Spline als Skript speichern">Als Skript</button><input id="fileOpen" type="file" accept=".json" multiple hidden><input id="fileScript" type="file" accept=".txt" hidden></div>
+      <div class="line"><button id="bScript" type="button">Skript …</button><button id="bSaveScript" type="button" title="Aktiven Spline als Skript speichern">Als Skript</button><select id="sExport" aria-label="Exportieren" title="Aktuelles Fenster exportieren"><option value="">Export …</option><option value="Png">PNG</option><option value="Svg">SVG</option></select><input id="fileOpen" type="file" accept=".json" multiple hidden><input id="fileScript" type="file" accept=".txt" hidden></div>
   </section>
   <section class="panel" aria-label="Spline">
     <h2>Spline</h2>
-      <div class="line"><label>Neu als <select id="sType"><option value="CatmullRom">Catmull-Rom</option><option value="Bezier">Bézier</option><option value="BSpline">B-Spline</option><option value="Natural">Natürlich</option></select></label><button id="bSpline" type="button" title="Neuer Spline" aria-label="Neuer Spline">+</button><select id="sSample" aria-label="Beispiel"><option value="">Beispiel …</option><option value="Circle">Kreis</option><option value="Eight">Acht</option><option value="Slalom">Slalom</option></select></div>
-      <div class="line"><label>Aktiv <select id="sSpline"></select></label><label>Typ <select id="sActiveType"><option value="CatmullRom">Catmull-Rom</option><option value="Bezier">Bézier</option><option value="BSpline">B-Spline</option><option value="Natural">Natürlich</option></select></label><label><input id="cClosed" type="checkbox"> geschlossen</label></div>
+      <div class="line"><label title="Art des neuen Splines">Neu <select id="sType"><option value="CatmullRom">Catmull-Rom</option><option value="Bezier">Bézier</option><option value="BSpline">B-Spline</option><option value="Natural">Natürlich</option></select></label><button id="bSpline" type="button" title="Neuer Spline" aria-label="Neuer Spline">+</button><select id="sSample" aria-label="Beispiel"><option value="">Beispiel …</option><option value="Circle">Kreis</option><option value="Eight">Acht</option><option value="Slalom">Slalom</option></select></div>
+      <div class="line"><label>Aktiv <select id="sSpline"></select></label><label>Typ <select id="sActiveType"><option value="CatmullRom">Catmull-Rom</option><option value="Bezier">Bézier</option><option value="BSpline">B-Spline</option><option value="Natural">Natürlich</option></select></label><label title="Spline geschlossen"><input id="cClosed" type="checkbox"> zu</label></div>
   </section>
   <section class="panel" aria-label="Bearbeiten">
     <h2>Bearbeiten</h2>
@@ -88,13 +100,8 @@
   </section>
   <section class="panel" aria-label="Schiff">
     <h2>Schiff</h2>
-      <div class="line"><button id="bFly" type="button">Fliegen</button><label title="Spline während des Flugs anzeigen"><input id="cPath" type="checkbox" checked> Bahn</label></div>
-      <div class="line"><label>Tempo <input id="iSpeed" type="number" min="1" max="2000" step="10" value="150"> px/s</label></div>
-  </section>
-  <section class="panel" aria-label="Ansicht">
-    <h2>Ansicht</h2>
-      <div class="line"><label title="Koordinatensystem"><input id="cAxes" type="checkbox"> Achsen</label><label title="Sternenhimmel"><input id="cStars" type="checkbox"> Sterne</label><button id="bConsole" type="button">Konsole</button></div>
-      <div class="line"><label><input id="cOverlay" type="checkbox"> Vergleich</label><label><input id="cModern" type="checkbox"> Modern look</label></div>
+      <div class="line"><button id="bFly" type="button">Fliegen</button><button id="bAddShip" type="button" title="Schiff hinzufügen" aria-label="Schiff hinzufügen">+</button><button id="bRemoveShip" type="button" title="Letztes Schiff entfernen" aria-label="Schiff entfernen">−</button><label title="Spline während des Flugs anzeigen"><input id="cPath" type="checkbox" checked> Bahn</label></div>
+      <div class="line"><label title="Pixel pro Sekunde">Tempo <input id="iSpeed" type="number" min="1" max="2000" step="10" value="150"></label><select id="sProfile" aria-label="Tempoprofil" title="Tempo über eine Runde"><option value="Linear">gleichmäßig</option><option value="EaseIn">Ease in</option><option value="EaseOut">Ease out</option><option value="EaseInOut">Ease in/out</option></select></div>
   </section>
 </header>
 <main id="desk"></main>
@@ -111,8 +118,8 @@
   var TYPE_NAMES = { catmullrom: "CatmullRom", bezier: "Bezier", bspline: "BSpline", natural: "Natural" };
   function autoHandle(shape, i) {
     const pts = shape.points;
-    const n = pts.length;
-    const at = (k) => shape.closed ? pts[(k + n) % n] : pts[Math.min(n - 1, Math.max(0, k))];
+    const n2 = pts.length;
+    const at = (k) => shape.closed ? pts[(k + n2) % n2] : pts[Math.min(n2 - 1, Math.max(0, k))];
     const prev = at(i - 1);
     const next = at(i + 1);
     return { x: (next.x - prev.x) / 6, y: (next.y - prev.y) / 6 };
@@ -123,30 +130,30 @@
   }
   function bsplineSegments(shape) {
     const pts = shape.points;
-    const n = pts.length;
+    const n2 = pts.length;
     const mirror = (a, b) => ({ x: 2 * a.x - b.x, y: 2 * a.y - b.y });
     const at = (k) => {
-      if (shape.closed) return pts[(k + n) % n];
+      if (shape.closed) return pts[(k + n2) % n2];
       if (k < 0) return mirror(pts[0], pts[1]);
-      if (k >= n) return mirror(pts[n - 1], pts[n - 2]);
+      if (k >= n2) return mirror(pts[n2 - 1], pts[n2 - 2]);
       return pts[k];
     };
     const mix = (a, wa, b, wb, c, wc) => ({ x: (a.x * wa + b.x * wb + c.x * wc) / 6, y: (a.y * wa + b.y * wb + c.y * wc) / 6 });
-    return Array.from({ length: shape.closed ? n : n - 1 }, (_, i) => {
+    return Array.from({ length: shape.closed ? n2 : n2 - 1 }, (_, i) => {
       const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
       return [mix(p0, 1, p1, 4, p2, 1), mix(p1, 4, p2, 2, p2, 0), mix(p1, 2, p2, 4, p2, 0), mix(p1, 1, p2, 4, p3, 1)];
     });
   }
   function naturalTangents(shape) {
     const pts = shape.points;
-    const n = pts.length;
+    const n2 = pts.length;
     const d = pts.map(() => ({ x: 0, y: 0 }));
     for (let round2 = 0; round2 < 60; round2++) {
-      for (let i = 0; i < n; i++) {
+      for (let i = 0; i < n2; i++) {
         const first = !shape.closed && i === 0;
-        const last = !shape.closed && i === n - 1;
-        const prev = first ? i : (i - 1 + n) % n;
-        const next = last ? i : (i + 1) % n;
+        const last = !shape.closed && i === n2 - 1;
+        const prev = first ? i : (i - 1 + n2) % n2;
+        const next = last ? i : (i + 1) % n2;
         const solve = (k) => (3 * (pts[next][k] - pts[prev][k]) - (first ? 0 : d[prev][k]) - (last ? 0 : d[next][k])) / (first || last ? 2 : 4);
         d[i] = { x: solve("x"), y: solve("y") };
       }
@@ -154,15 +161,15 @@
     return d;
   }
   function segments(shape) {
-    const n = shape.points.length;
-    if (n < 2) return [];
+    const n2 = shape.points.length;
+    if (n2 < 2) return [];
     if (shape.type === "bspline") return bsplineSegments(shape);
     const tangents = shape.type === "natural" ? naturalTangents(shape) : null;
     const handle = (i) => tangents ? { x: tangents[i].x / 3, y: tangents[i].y / 3 } : handleOf(shape, i);
-    const count2 = shape.closed ? n : n - 1;
+    const count2 = shape.closed ? n2 : n2 - 1;
     const out = [];
     for (let i = 0; i < count2; i++) {
-      const j = (i + 1) % n;
+      const j = (i + 1) % n2;
       const a = shape.points[i];
       const b = shape.points[j];
       const ha = handle(i);
@@ -196,6 +203,28 @@
     const v = 1 - u;
     const d = (a, b, e, f) => 3 * v * v * (b - a) + 6 * v * u * (e - b) + 3 * u * u * (f - e);
     return { x: d(c[0].x, c[1].x, c[2].x, c[3].x), y: d(c[0].y, c[1].y, c[2].y, c[3].y) };
+  }
+  function secondDerivativeAt(curve, t) {
+    const { c, u } = locate(curve, t);
+    const d = (a, b, e, f) => 6 * (1 - u) * (e - 2 * b + a) + 6 * u * (f - 2 * e + b);
+    return { x: d(c[0].x, c[1].x, c[2].x, c[3].x), y: d(c[0].y, c[1].y, c[2].y, c[3].y) };
+  }
+
+  // src/core/analysis.ts
+  var lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+  function casteljau(cubic, t) {
+    const levels = [[...cubic]];
+    for (let points = levels[0]; points.length > 1; ) {
+      points = points.slice(1).map((p, i) => lerp(points[i], p, t));
+      levels.push(points);
+    }
+    return levels;
+  }
+  function curvatureAt(curve, t) {
+    const d = tangentAt(curve, t);
+    const dd = secondDerivativeAt(curve, t);
+    const v = Math.hypot(d.x, d.y);
+    return v < 1e-6 ? 0 : (d.x * dd.y - d.y * dd.x) / (v * v * v);
   }
 
   // src/core/arclength.ts
@@ -233,6 +262,57 @@
     const d = tangentAt(curve, t);
     const angle = Math.hypot(d.x, d.y) < 1e-6 ? lastAngle : Math.atan2(d.y, d.x);
     return { pos: positionAt(curve, t), angle };
+  }
+
+  // src/core/easing.ts
+  var PROFILES = ["linear", "easein", "easeout", "easeinout"];
+  var PROFILE_NAMES = { linear: "Linear", easein: "EaseIn", easeout: "EaseOut", easeinout: "EaseInOut" };
+  var CURVES = {
+    linear: [0, 0, 1, 1],
+    easein: [0.42, 0, 1, 1],
+    easeout: [0, 0, 0.58, 1],
+    easeinout: [0.42, 0, 0.58, 1]
+  };
+  var bezier = (a, b, u) => 3 * a * u * (1 - u) * (1 - u) + 3 * b * u * u * (1 - u) + u * u * u;
+  function ease(profile, time) {
+    const t = Math.min(1, Math.max(0, time));
+    if (profile === "linear" || t === 0 || t === 1) return t;
+    const [x1, y1, x2, y2] = CURVES[profile];
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 40; i++) {
+      const mid = (lo + hi) / 2;
+      if (bezier(x1, x2, mid) < t) lo = mid;
+      else hi = mid;
+    }
+    return bezier(y1, y2, (lo + hi) / 2);
+  }
+
+  // src/core/svg.ts
+  var n = (value) => String(Math.round(value * 100) / 100);
+  var attr = (text) => text.replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`);
+  function toSvg(doc, colors, margin = 20) {
+    const curves = doc.splines.map((s) => segments(s));
+    const all = [...doc.splines.flatMap((s) => s.points), ...curves.flat(2)];
+    if (!all.length) throw new Error("There is nothing to export yet.");
+    const xs = all.map((p) => p.x), ys = all.map((p) => p.y);
+    const left = Math.floor(Math.min(...xs) - margin), top = Math.floor(Math.min(...ys) - margin);
+    const width = Math.ceil(Math.max(...xs) + margin) - left, height = Math.ceil(Math.max(...ys) + margin) - top;
+    const out = [
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${left} ${top} ${width} ${height}">`,
+      `  <rect x="${left}" y="${top}" width="${width}" height="${height}" fill="${attr(colors.background)}"/>`
+    ];
+    doc.splines.forEach((s, i) => {
+      out.push(`  <g>`, `    <title>${attr(s.name)}</title>`);
+      const curve = curves[i];
+      if (curve.length) {
+        const d = curve.map(([, b, c, e]) => `C ${n(b.x)} ${n(b.y)} ${n(c.x)} ${n(c.y)} ${n(e.x)} ${n(e.y)}`).join(" ");
+        out.push(`    <path d="M ${n(curve[0][0].x)} ${n(curve[0][0].y)} ${d}" fill="none" stroke="${attr(colors.curve)}" stroke-width="2"/>`);
+      }
+      for (const p of s.points) out.push(`    <circle cx="${n(p.x)}" cy="${n(p.y)}" r="5" fill="${attr(colors.point)}"/>`);
+      out.push(`  </g>`);
+    });
+    out.push("</svg>");
+    return out.join("\n") + "\n";
   }
 
   // src/core/arrange.ts
@@ -296,9 +376,9 @@
   // src/core/document.ts
   var MAX_COORD = 1e5;
   var emptyDoc = () => ({ splines: [], active: null, nextId: 1 });
-  function coord(n) {
-    if (!Number.isFinite(n) || Math.abs(n) > MAX_COORD) throw new Error(`Coordinate out of range: ${n}`);
-    return n;
+  function coord(n2) {
+    if (!Number.isFinite(n2) || Math.abs(n2) > MAX_COORD) throw new Error(`Coordinate out of range: ${n2}`);
+    return n2;
   }
   function findSpline(doc, name) {
     return doc.splines.find((s) => s.name.toLowerCase() === name.toLowerCase());
@@ -333,32 +413,32 @@
     const old = activeSpline(doc);
     return { ...doc, splines: doc.splines.map((s) => s === old ? f(s) : s) };
   }
-  function index(s, n) {
-    if (!Number.isInteger(n) || n < 1 || n > s.points.length) {
+  function index(s, n2) {
+    if (!Number.isInteger(n2) || n2 < 1 || n2 > s.points.length) {
       throw new Error(s.points.length ? `Point number must be 1 to ${s.points.length}.` : "The spline has no points.");
     }
-    return n - 1;
+    return n2 - 1;
   }
   function addPoint(doc, x, y) {
     const p = { id: doc.nextId, x: coord(x), y: coord(y) };
     return { ...change(doc, (s) => ({ ...s, points: [...s.points, p] })), nextId: doc.nextId + 1 };
   }
-  function movePoint(doc, n, x, y) {
+  function movePoint(doc, n2, x, y) {
     return change(doc, (s) => {
-      const i = index(s, n);
+      const i = index(s, n2);
       return { ...s, points: s.points.map((p, k) => k === i ? { ...p, x: coord(x), y: coord(y) } : p) };
     });
   }
-  function deletePoint(doc, n) {
+  function deletePoint(doc, n2) {
     return change(doc, (s) => {
-      const i = index(s, n);
+      const i = index(s, n2);
       return { ...s, points: s.points.filter((_p, k) => k !== i) };
     });
   }
-  function setHandle(doc, n, handle) {
+  function setHandle(doc, n2, handle) {
     return change(doc, (s) => {
       if (s.type !== "bezier") throw new Error("Only Bézier splines have handles.");
-      const i = index(s, n);
+      const i = index(s, n2);
       const h = { x: coord(handle.x), y: coord(handle.y) };
       return { ...s, points: s.points.map((p, k) => k === i ? { ...p, handle: h } : p) };
     });
@@ -418,6 +498,7 @@
   }
 
   // src/core/ship.ts
+  var MAX_SHIPS = 12;
   var DEFAULT_SPEED = 150;
   var MIN_SPEED = 1;
   var MAX_SPEED = 2e3;
@@ -428,6 +509,12 @@
     return speed;
   }
   var newShip = (spline) => ({ spline, s: 0, length: 0, angle: 0, flying: true });
+  function spread(ships, spline, length) {
+    const on = ships.filter((x) => x.spline === spline);
+    if (on.length < 2 || length <= 0) return [...ships];
+    const base = on[0].length > 0 ? on[0].s * length / on[0].length : on[0].s;
+    return ships.map((x) => x.spline === spline ? { ...x, s: (base + on.indexOf(x) * length / on.length) % length, length } : x);
+  }
   function advance(ship, length, speed, seconds) {
     if (length <= 0) return { ...ship, s: 0, length: 0 };
     let s = ship.length > 0 ? ship.s * length / ship.length : ship.s;
@@ -457,9 +544,9 @@
     return word === "on";
   }
   function num(text) {
-    const n = Number(text);
-    if (text.trim() === "" || !Number.isFinite(n)) throw new Error(`Not a number: ${text}`);
-    return n;
+    const n2 = Number(text);
+    if (text.trim() === "" || !Number.isFinite(n2)) throw new Error(`Not a number: ${text}`);
+    return n2;
   }
   function edit(app2, f, done) {
     const h = app2.history();
@@ -496,8 +583,25 @@
     { name: "File.Save", usage: "", help: "Save the current window as *.splines.json.", args: 0, run: (a) => a.save() },
     { name: "File.SaveScript", usage: "", help: "Save the active spline as a script.", args: 0, run: (a) => a.saveScript() },
     { name: "Script.Run", usage: "", help: "Pick a script file and run it.", args: 0, run: (a) => a.openScript() },
+    { name: "File.ExportPng", usage: "", help: "Save the current window as a picture.", args: 0, run: (a) => a.exportPng() },
+    { name: "File.ExportSvg", usage: "", help: "Save the splines of the current window as SVG.", args: 0, run: (a) => a.exportSvg() },
+    { name: "Ship.Add", usage: "", help: "Add a ship on the active spline; its ships keep equal distances.", args: 0, run: (a) => a.addShip() },
+    { name: "Ship.Remove", usage: "", help: "Remove the ship added last.", args: 0, run: (a) => a.removeShip() },
+    {
+      name: "Ship.SetProfile",
+      usage: "profile",
+      help: "Speed along a lap: Linear, EaseIn, EaseOut or EaseInOut.",
+      args: 1,
+      choices: PROFILES.map((p) => PROFILE_NAMES[p]),
+      run: (a, [name]) => {
+        const p = PROFILES.find((x) => x === name.toLowerCase());
+        if (!p) throw new Error(`Profile must be one of: ${PROFILES.map((x) => PROFILE_NAMES[x]).join(", ")}.`);
+        return a.setProfile(p);
+      }
+    },
+    { name: "Ship.SetSpeedOf", usage: "n speed", help: "Give ship n its own speed.", args: 2, run: (a, [n2, v]) => a.setSpeedOf(num(n2), num(v)) },
     { name: "Ship.Fly", usage: "", help: "Start the ship on the active spline.", args: 0, run: (a) => a.fly() },
-    { name: "Ship.SetSpeed", usage: "n", help: "Speed in pixels per second.", args: 1, run: (a, [n]) => a.setSpeed(num(n)) },
+    { name: "Ship.SetSpeed", usage: "n", help: "Speed in pixels per second.", args: 1, run: (a, [n2]) => a.setSpeed(num(n2)) },
     { name: "Ship.Stop", usage: "", help: "Stop the ship where it is.", args: 0, run: (a) => a.stop() },
     {
       name: "Spline.AddPoint",
@@ -525,7 +629,7 @@
       usage: "n",
       help: "Delete point n.",
       args: 1,
-      run: (a, [n]) => edit(a, (doc) => deletePoint(doc, num(n)), count)
+      run: (a, [n2]) => edit(a, (doc) => deletePoint(doc, num(n2)), count)
     },
     {
       name: "Spline.Length",
@@ -556,7 +660,7 @@
       usage: "n x y",
       help: "Move point n.",
       args: 3,
-      run: (a, [n, x, y]) => edit(a, (doc) => movePoint(doc, num(n), num(x), num(y)), count)
+      run: (a, [n2, x, y]) => edit(a, (doc) => movePoint(doc, num(n2), num(x), num(y)), count)
     },
     {
       name: "Spline.New",
@@ -601,7 +705,7 @@
       usage: "n dx dy",
       help: "Set the handle of point n (Bezier only).",
       args: 3,
-      run: (a, [n, x, y]) => edit(a, (doc) => setHandle(doc, num(n), { x: num(x), y: num(y) }), count)
+      run: (a, [n2, x, y]) => edit(a, (doc) => setHandle(doc, num(n2), { x: num(x), y: num(y) }), count)
     },
     {
       name: "Spline.SetType",
@@ -633,6 +737,22 @@
       run: (a, [v]) => a.setStars(onOff(v))
     },
     {
+      name: "Window.Casteljau",
+      usage: "on|off",
+      help: "Animate the construction of De Casteljau.",
+      args: 1,
+      choices: ["On", "Off"],
+      run: (a, [v]) => a.setCasteljau(onOff(v))
+    },
+    {
+      name: "Window.Curvature",
+      usage: "on|off",
+      help: "Show the curvature as a comb.",
+      args: 1,
+      choices: ["On", "Off"],
+      run: (a, [v]) => a.setCurvature(onOff(v))
+    },
+    {
       name: "Window.Overlay",
       usage: "on|off",
       help: "Show the active points with all curve types.",
@@ -653,7 +773,7 @@
       usage: "n",
       help: "Make window n the current one.",
       args: 1,
-      run: (a, [n]) => a.selectWindow(num(n))
+      run: (a, [n2]) => a.selectWindow(num(n2))
     }
   ];
   function helpText() {
@@ -712,7 +832,7 @@
     }
     return { ok: true, steps };
   }
-  function scriptOf(s, speed) {
+  function scriptOf(s, speed, extra = {}) {
     const handles = s.points.some((p) => p.handle);
     const lines2 = [
       `// ${s.name}: ${TYPE_NAMES[s.type]}, ${s.closed ? "closed" : "open"}, ${s.points.length} points`,
@@ -724,7 +844,11 @@
     if (handles && s.type !== "bezier") lines2.push(`Spline.SetType ${TYPE_NAMES[s.type]}`);
     if (s.closed) lines2.push("Spline.Close");
     lines2.push(`Ship.SetSpeed ${speed}`);
-    if (s.points.length > 1) lines2.push("Ship.Fly");
+    if (extra.profile && extra.profile !== "linear") lines2.push(`Ship.SetProfile ${PROFILE_NAMES[extra.profile]}`);
+    if (s.points.length > 1) {
+      lines2.push("Ship.Fly");
+      for (let i = 1; i < (extra.ships ?? 1); i++) lines2.push("Ship.Add");
+    }
     return lines2.join("\n") + "\n";
   }
 
@@ -732,14 +856,14 @@
   var FILE_SUFFIX = ".splines.json";
   var MAX_SPLINES = 200;
   var MAX_POINTS = 1e4;
-  function toJson({ doc, speed }) {
+  function toJson({ doc, speed, profile = "linear" }) {
     const splines = doc.splines.map((s) => ({
       name: s.name,
       type: s.type,
       closed: s.closed,
       points: s.points.map(({ x, y, handle }) => handle ? { x, y, handle } : { x, y })
     }));
-    return JSON.stringify({ format: "splines", version: 1, speed, active: doc.active, splines }, null, 2) + "\n";
+    return JSON.stringify({ format: "splines", version: 1, speed, ...profile === "linear" ? {} : { profile }, active: doc.active, splines }, null, 2) + "\n";
   }
   function object(value, what) {
     if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(`${what} is not an object.`);
@@ -781,15 +905,17 @@
         doc = addPoint(doc, at.x, at.y);
         const handle = p.handle;
         if (handle !== void 0) {
-          const bezier = { ...doc, splines: doc.splines.map((x) => x.name === s.name ? { ...x, type: "bezier" } : x) };
-          const set = setHandle(bezier, i + 1, vec(handle, `${what}: handle`));
+          const bezier2 = { ...doc, splines: doc.splines.map((x) => x.name === s.name ? { ...x, type: "bezier" } : x) };
+          const set = setHandle(bezier2, i + 1, vec(handle, `${what}: handle`));
           doc = { ...set, splines: set.splines.map((x) => x.name === s.name ? { ...x, type: s.type } : x) };
         }
       });
       doc = setClosed(doc, s.closed === true);
     }
     if (typeof root.active === "string" && root.active) doc = selectSpline(doc, root.active);
-    return { doc, speed: root.speed === void 0 ? DEFAULT_SPEED : checkSpeed(Number(root.speed)) };
+    const profile = root.profile === void 0 ? "linear" : PROFILES.find((p) => p === root.profile);
+    if (!profile) throw new Error(`Unknown speed profile: ${String(root.profile)}.`);
+    return { doc, profile, speed: root.speed === void 0 ? DEFAULT_SPEED : checkSpeed(Number(root.speed)) };
   }
 
   // src/assets/saucer.png
@@ -889,6 +1015,88 @@
     }
     g.globalAlpha = 1;
   }
+  function distanceOf(w, ship, length) {
+    const at = ship.length > 0 ? ship.s * length / ship.length : ship.s;
+    return length > 0 ? ease(w.profile, at / length) * length : 0;
+  }
+  function drawComb(g, curve, color, k) {
+    let tightest = 0;
+    g.strokeStyle = color;
+    g.lineWidth = 1 / k;
+    g.globalAlpha = 0.6;
+    for (let seg = 0; seg < curve.length; seg++) {
+      const tips = [];
+      for (let i = 0; i <= 24; i++) {
+        const t = seg + Math.min(0.999, Math.max(1e-3, i / 24));
+        const bend = curvatureAt(curve, t);
+        tightest = Math.max(tightest, Math.abs(bend));
+        const p = positionAt(curve, t), d = tangentAt(curve, t);
+        const v = Math.hypot(d.x, d.y) || 1;
+        const len = Math.max(-60, Math.min(60, bend * 2800)) / k;
+        const tip = { x: p.x + d.y / v * len, y: p.y - d.x / v * len };
+        tips.push(tip);
+        g.beginPath();
+        g.moveTo(p.x, p.y);
+        g.lineTo(tip.x, tip.y);
+        g.stroke();
+      }
+      g.beginPath();
+      for (const p of tips) g.lineTo(p.x, p.y);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+    return tightest;
+  }
+  var constructing = (w) => {
+    const s = activeOf(shown(w));
+    return w.casteljau && !pathHidden(w) && !!s && s.points.length > 1;
+  };
+  function drawCasteljau(g, w, s, color, k) {
+    const { curve, table } = pathOf(s);
+    const ship = w.ships.find((x) => x.spline === s.name && x.flying);
+    const t = ship ? tAt(table, distanceOf(w, ship, table.length)) : w.clock / 2.5 % curve.length;
+    const seg = Math.min(curve.length - 1, Math.floor(t));
+    const levels = casteljau(curve[seg], t - seg);
+    const colors = [color("--line"), color("--t-bezier"), color("--t-bspline"), color("--handle")];
+    levels.forEach((points, level) => {
+      g.strokeStyle = g.fillStyle = colors[level];
+      g.lineWidth = 1.5 / k;
+      g.beginPath();
+      for (const p of points) g.lineTo(p.x, p.y);
+      g.stroke();
+      for (const p of points) {
+        g.beginPath();
+        g.arc(p.x, p.y, (level === 3 ? 6 : 3) / k, 0, 7);
+        g.fill();
+      }
+    });
+    return `Segment ${seg + 1}, t = ${(t - seg).toFixed(2)}`;
+  }
+  function drawProfile(g, w, color, width, height) {
+    const size = 72, x = width - size - 10, y = height - size - 10;
+    const px = (time) => x + time * size;
+    const py = (time) => y + size - ease(w.profile, time) * size;
+    g.strokeStyle = color("--line");
+    g.lineWidth = 1;
+    g.strokeRect(x, y, size, size);
+    g.strokeStyle = color("--curve");
+    g.lineWidth = 2;
+    g.beginPath();
+    for (let i = 0; i <= 36; i++) g.lineTo(px(i / 36), py(i / 36));
+    g.stroke();
+    g.fillStyle = color("--handle");
+    for (const ship of w.ships) {
+      if (ship.length <= 0) continue;
+      g.beginPath();
+      g.arc(px(ship.s / ship.length), py(ship.s / ship.length), 3.5, 0, 7);
+      g.fill();
+    }
+    g.fillStyle = color("--ink");
+    g.font = "11px system-ui, sans-serif";
+    g.textAlign = "right";
+    g.fillText(PROFILE_NAMES[w.profile], x + size, y - 5);
+    g.textAlign = "left";
+  }
   var say = (text) => {
     $("status").textContent = text;
   };
@@ -921,6 +1129,7 @@
       g.restore();
     }
     const doc = shown(w);
+    const notes = [];
     for (const s of pathHidden(w) ? [] : doc.splines) {
       const on = s.name === doc.active;
       const { curve } = pathOf(s);
@@ -935,6 +1144,10 @@
         if (s.closed) g.closePath();
         g.stroke();
         g.setLineDash([]);
+      }
+      if (on && w.curvature && curve.length) {
+        const tightest = drawComb(g, curve, color("--handle"), k);
+        notes.push(tightest > 1e-6 ? `kleinster Radius ${Math.round(1 / tightest)} px` : "keine Krümmung");
       }
       g.strokeStyle = color(on && w.overlay ? `--t-${s.type}` : "--curve");
       g.lineWidth = (on && w.overlay ? 3 : 2) / k;
@@ -961,7 +1174,16 @@
       });
     }
     g.globalAlpha = 1;
+    const current = activeOf(doc);
+    if (current && constructing(w)) notes.push(drawCasteljau(g, w, current, color, k));
     drawShips(g, w, doc, color("--halo"));
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (w.profile !== "linear") drawProfile(g, w, color, width, height);
+    g.fillStyle = color("--ink");
+    g.font = "11px system-ui, sans-serif";
+    g.textAlign = "right";
+    notes.forEach((text, i) => g.fillText(text, width - 8, (w.axes ? 28 : 16) + i * 15));
+    g.textAlign = "left";
   }
   function drawShips(g, w, doc, halo) {
     if (!saucer.complete) return;
@@ -969,7 +1191,7 @@
       const s = findSpline(doc, ship.spline);
       if (!s || s.points.length < 2) continue;
       const { curve, table } = pathOf(s);
-      const at = ship.length > 0 ? ship.s * table.length / ship.length : ship.s;
+      const at = distanceOf(w, ship, table.length);
       const { pos: pos2, angle } = poseAt(curve, table, at, ship.angle);
       ship.angle = angle;
       g.save();
@@ -989,14 +1211,15 @@
     lastTime = time;
     let flying = false;
     for (const w of wins) {
-      if (!w.ships.some((s) => s.flying)) continue;
+      if (!w.ships.some((s) => s.flying) && !constructing(w)) continue;
+      w.clock += seconds;
       const doc = shown(w);
       w.ships = w.ships.map((ship) => {
         const s = findSpline(doc, ship.spline);
         if (!s) return { ...ship, flying: false };
-        return advance(ship, s.points.length < 2 ? 0 : pathOf(s).table.length, w.speed, seconds);
+        return advance(ship, s.points.length < 2 ? 0 : pathOf(s).table.length, ship.speed ?? w.speed, seconds);
       });
-      flying ||= w.ships.some((s) => s.flying);
+      flying ||= w.ships.some((s) => s.flying) || constructing(w);
       draw(w);
     }
     frame = flying ? requestAnimationFrame(tick) : 0;
@@ -1027,10 +1250,16 @@
     const flying = !!active?.ships.some((x) => x.flying);
     $("bFly").textContent = flying ? "Stopp" : "Fliegen";
     $("bFly").disabled = !flying && (s?.points.length ?? 0) < 2;
+    $("cCurvature").checked = !!active?.curvature;
+    $("cCasteljau").checked = !!active?.casteljau;
+    $("sProfile").value = PROFILE_NAMES[active?.profile ?? "linear"];
+    $("bAddShip").disabled = (s?.points.length ?? 0) < 2 || (active?.ships.length ?? 0) >= MAX_SHIPS;
+    $("bRemoveShip").disabled = !active?.ships.length;
     const speed = $("iSpeed");
     if (document.activeElement !== speed) speed.value = String(active?.speed ?? DEFAULT_SPEED);
   }
   function refresh() {
+    if (wins.some(constructing)) startTicker();
     for (const w of wins) {
       const s = activeOf(shown(w));
       w.title.textContent = `Fenster ${w.no}` + (w.name ? ` · ${w.name}` : "") + (s ? ` · ${s.name} (${s.points.length})` : "");
@@ -1064,8 +1293,8 @@
     const doc = w.history.doc;
     const s = activeOf(doc);
     const hit = (a, x, y) => Math.hypot(a.x - x, a.y - y) <= 9 / w.view.scale;
-    const start = (kind, n, sign = 1) => {
-      w.drag = { kind, n, sign, base: doc, preview: doc };
+    const start = (kind, n2, sign = 1) => {
+      w.drag = { kind, n: n2, sign, base: doc, preview: doc };
       w.canvas.setPointerCapture(e.pointerId);
     };
     if (s) {
@@ -1119,7 +1348,7 @@
     el.innerHTML = `<div class="wh"><b></b><button type="button" title="Fenster schließen">×</button></div><canvas></canvas>`;
     const head = el.querySelector(".wh");
     const close = head.querySelector("button");
-    const w = { no, el, canvas: el.querySelector("canvas"), title: head.querySelector("b"), history: new History(doc), selected: null, drag: null, ships: [], speed: DEFAULT_SPEED, name, saved: doc, overlay: false, axes: false, stars: false, showPath: true, view: IDENTITY, fitted: false };
+    const w = { no, el, canvas: el.querySelector("canvas"), title: head.querySelector("b"), history: new History(doc), selected: null, drag: null, ships: [], speed: DEFAULT_SPEED, profile: "linear", casteljau: false, curvature: false, clock: 0, name, saved: doc, overlay: false, axes: false, stars: false, showPath: true, view: IDENTITY, fitted: false };
     wins.push(w);
     desk.append(el);
     el.addEventListener("pointerdown", () => focus(w));
@@ -1185,9 +1414,9 @@
   }
   var downloads = null;
   var safeName = (name) => name.replace(/[^\p{L}\p{N} ._-]/gu, "_");
-  async function offer(filename, text, type) {
+  async function offer(filename, content, type) {
     try {
-      const data = new Blob([text], { type });
+      const data = typeof content === "string" ? new Blob([content], { type }) : content;
       if (downloads) await downloads.save({ filename, data });
       else if (!window.claude) {
         const a = document.createElement("a");
@@ -1206,7 +1435,7 @@
   async function save(w) {
     const doc = w.history.doc;
     const base = safeName(w.name ?? `Fenster${w.no}`);
-    if (await offer(base + FILE_SUFFIX, toJson({ doc, speed: w.speed }), "application/json")) {
+    if (await offer(base + FILE_SUFFIX, toJson({ doc, speed: w.speed, profile: w.profile }), "application/json")) {
       w.saved = doc;
       w.name = base;
     }
@@ -1228,9 +1457,10 @@
     });
   }
   function openContent(name, text) {
-    const { doc, speed } = fromJson(text);
+    const { doc, speed, profile } = fromJson(text);
     const w = openWindow(doc, name.replace(/(\.splines)?\.json$/i, ""));
     w.speed = speed;
+    w.profile = profile ?? "linear";
     report(`${name} opened.`);
   }
   function runFile(name, text) {
@@ -1253,6 +1483,30 @@
     $("cModern").checked = on;
     refresh();
   }
+  var living = (w) => w.ships.filter((x) => findSpline(w.history.doc, x.spline));
+  function checkRoom(w) {
+    if (w.ships.length >= MAX_SHIPS) throw new Error(`A window has at most ${MAX_SHIPS} ships.`);
+  }
+  function backgroundOf(w) {
+    for (let el = w.canvas; el; el = el.parentElement) {
+      const colour = getComputedStyle(el).backgroundColor;
+      if (colour !== "transparent" && colour !== "rgba(0, 0, 0, 0)") return colour;
+    }
+    return "#fff";
+  }
+  async function exportPng(w) {
+    draw(w);
+    const picture = document.createElement("canvas");
+    picture.width = w.canvas.width;
+    picture.height = w.canvas.height;
+    const g = picture.getContext("2d");
+    g.fillStyle = backgroundOf(w);
+    g.fillRect(0, 0, picture.width, picture.height);
+    g.drawImage(w.canvas, 0, 0);
+    const blob = await new Promise((done) => picture.toBlob(done, "image/png"));
+    if (!blob) return report("The picture could not be made.", false);
+    await offer(`${safeName(w.name ?? `Fenster${w.no}`)}.png`, blob, "image/png");
+  }
   var app = {
     history: () => (active ?? openWindow()).history,
     newWindow: () => `Fenster ${openWindow().no} opened.`,
@@ -1268,7 +1522,8 @@
     saveScript: () => {
       const w = active ?? openWindow();
       const s = activeSpline(w.history.doc);
-      void offer(`${safeName(s.name)}.txt`, scriptOf(s, w.speed), "text/plain").then(refresh);
+      const ships = w.ships.filter((x) => x.spline === s.name).length;
+      void offer(`${safeName(s.name)}.txt`, scriptOf(s, w.speed, { profile: w.profile, ships }), "text/plain").then(refresh);
       return "";
     },
     openScript: () => {
@@ -1299,11 +1554,11 @@
       }
       return `Modern look ${on ? "on" : "off"}.`;
     },
-    selectWindow: (n) => {
-      const w = wins.find((x) => x.no === n);
-      if (!w) throw new Error(`No window ${n}. Open: ${wins.map((x) => x.no).join(", ") || "none"}`);
+    selectWindow: (n2) => {
+      const w = wins.find((x) => x.no === n2);
+      if (!w) throw new Error(`No window ${n2}. Open: ${wins.map((x) => x.no).join(", ") || "none"}`);
       focus(w);
-      return `Window ${n} is current.`;
+      return `Window ${n2} is current.`;
     },
     clearLog: () => log.replaceChildren(),
     arrangeWindows: () => {
@@ -1322,10 +1577,64 @@
       const w = active ?? openWindow();
       const s = activeSpline(w.history.doc);
       if (s.points.length < 2) throw new Error("The ship needs a path of at least two points.");
-      const old = w.ships.find((x) => x.spline === s.name);
-      w.ships = [old ? { ...old, flying: true } : newShip(s.name)];
+      w.ships = living(w);
+      if (!w.ships.some((x) => x.spline === s.name)) {
+        checkRoom(w);
+        w.ships.push(newShip(s.name));
+      }
+      w.ships = w.ships.map((x) => ({ ...x, flying: true }));
       startTicker();
-      return `The ship flies on ${s.name}.`;
+      return w.ships.length > 1 ? `${w.ships.length} ships are flying.` : `The ship flies on ${s.name}.`;
+    },
+    addShip: () => {
+      const w = active ?? openWindow();
+      const s = activeSpline(w.history.doc);
+      if (s.points.length < 2) throw new Error("The ship needs a path of at least two points.");
+      w.ships = living(w);
+      checkRoom(w);
+      w.ships = spread([...w.ships, newShip(s.name)], s.name, pathOf(s).table.length).map((x) => ({ ...x, flying: true }));
+      startTicker();
+      return `Ship ${w.ships.length} flies on ${s.name}.`;
+    },
+    removeShip: () => {
+      const w = active;
+      if (!w?.ships.length) return "There is no ship.";
+      const gone = w.ships.at(-1);
+      const s = findSpline(w.history.doc, gone.spline);
+      w.ships = w.ships.slice(0, -1);
+      if (s && s.points.length > 1) w.ships = spread(w.ships, s.name, pathOf(s).table.length);
+      return `${w.ships.length} ship(s) left.`;
+    },
+    setSpeedOf: (n2, speed) => {
+      const w = active;
+      if (!w?.ships[n2 - 1]) throw new Error(`No ship ${n2}. Ships: ${w?.ships.length ?? 0}.`);
+      w.ships[n2 - 1] = { ...w.ships[n2 - 1], speed: checkSpeed(speed) };
+      return `Ship ${n2}: speed ${speed} px/s.`;
+    },
+    setProfile: (profile) => {
+      (active ?? openWindow()).profile = profile;
+      return `Speed profile ${PROFILE_NAMES[profile]}.`;
+    },
+    setCasteljau: (on) => {
+      (active ?? openWindow()).casteljau = on;
+      return `De Casteljau ${on ? "on" : "off"}.`;
+    },
+    setCurvature: (on) => {
+      (active ?? openWindow()).curvature = on;
+      return `Curvature ${on ? "on" : "off"}.`;
+    },
+    exportPng: () => {
+      void exportPng(active ?? openWindow());
+      return "";
+    },
+    exportSvg: () => {
+      const w = active ?? openWindow();
+      draw(w);
+      const css = getComputedStyle(w.canvas);
+      const color = (name) => css.getPropertyValue(name).trim();
+      const svg = toSvg(w.history.doc, { background: backgroundOf(w), curve: color("--curve"), point: color("--point"), ink: color("--ink") });
+      void offer(`${safeName(w.name ?? `Fenster${w.no}`)}.svg`, svg, "image/svg+xml");
+      return "";
     },
     stop: () => {
       const w = active;
@@ -1336,6 +1645,7 @@
     setSpeed: (speed) => {
       const w = active ?? openWindow();
       w.speed = checkSpeed(speed);
+      w.ships = w.ships.map(({ speed: _own, ...ship }) => ship);
       return `Speed ${speed} px/s.`;
     }
   };
@@ -1390,6 +1700,29 @@
     run(`Ship.SetSpeed ${input.value || 0}`);
     input.value = String(active?.speed ?? DEFAULT_SPEED);
   });
+  $("bAddShip").addEventListener("click", () => run("Ship.Add"));
+  $("bRemoveShip").addEventListener("click", () => run("Ship.Remove"));
+  $("sProfile").addEventListener("change", () => run(`Ship.SetProfile ${$("sProfile").value}`));
+  $("cCurvature").addEventListener("change", () => run(`Window.Curvature ${$("cCurvature").checked ? "On" : "Off"}`));
+  $("cCasteljau").addEventListener("change", () => run(`Window.Casteljau ${$("cCasteljau").checked ? "On" : "Off"}`));
+  var menu = $("mView");
+  menu.addEventListener("toggle", () => {
+    if (!menu.open) return;
+    const box = menu.querySelector("div"), at = menu.getBoundingClientRect();
+    box.style.left = `${Math.max(4, Math.min(at.left, document.documentElement.clientWidth - box.offsetWidth - 4))}px`;
+    box.style.top = `${at.bottom + 4}px`;
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (!menu.contains(e.target)) menu.open = false;
+  }, true);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") menu.open = false;
+  });
+  $("sExport").addEventListener("change", () => {
+    const select = $("sExport");
+    if (select.value) run(`File.Export${select.value}`);
+    select.value = "";
+  });
   $("sSample").addEventListener("change", () => {
     const select = $("sSample");
     if (select.value) run(`Spline.Sample ${select.value}`);
@@ -1417,8 +1750,8 @@
   $("cClosed").addEventListener("change", () => run($("cClosed").checked ? "Spline.Close" : "Spline.Open"));
   function deleteSelected() {
     if (!active || pathHidden(active)) return;
-    const n = (activeOf(active.history.doc)?.points.findIndex((p) => p.id === active.selected) ?? -1) + 1;
-    if (n > 0) run(`Spline.DeletePoint ${n}`);
+    const n2 = (activeOf(active.history.doc)?.points.findIndex((p) => p.id === active.selected) ?? -1) + 1;
+    if (n2 > 0) run(`Spline.DeletePoint ${n2}`);
   }
   $("bDelete").addEventListener("click", deleteSelected);
   $("bUndo").addEventListener("click", () => run("Edit.Undo"));
@@ -1491,6 +1824,8 @@
         item("Öffnen … (⌘O)", "File.Open"),
         item("Speichern (⌘S)", "File.Save"),
         item("Spline als Skript speichern", "File.SaveScript"),
+        item("Als PNG exportieren", "File.ExportPng"),
+        item("Als SVG exportieren", "File.ExportSvg"),
         { type: "separator" },
         item("Skript ausführen …", "Script.Run")
       ] },
@@ -1499,6 +1834,8 @@
         item("Rückgängig (⌘Z)", "Edit.Undo"),
         item("Wiederholen (Umschalt+⌘Z)", "Edit.Redo"),
         { type: "separator" },
+        item("Schiff hinzufügen", "Ship.Add"),
+        item("Schiff entfernen", "Ship.Remove"),
         item("Fliegen", "Ship.Fly"),
         item("Stopp", "Ship.Stop")
       ] },
@@ -1508,6 +1845,8 @@
         { label: "Bahn im Flug ein/aus", click: () => run(`Window.ShowSpline ${active?.showPath === false ? "On" : "Off"}`) },
         { label: "Koordinatensystem ein/aus", click: () => run(`Window.Axes ${active?.axes ? "Off" : "On"}`) },
         { label: "Sternenhimmel ein/aus", click: () => run(`Window.Stars ${active?.stars ? "Off" : "On"}`) },
+        { label: "Krümmung ein/aus", click: () => run(`Window.Curvature ${active?.curvature ? "Off" : "On"}`) },
+        { label: "De Casteljau ein/aus", click: () => run(`Window.Casteljau ${active?.casteljau ? "Off" : "On"}`) },
         { label: "Vergleich ein/aus", click: () => run(`Window.Overlay ${active?.overlay ? "Off" : "On"}`) },
         { label: "Modern look ein/aus", click: () => run(`Application.ModernLook ${$("cModern").checked ? "Off" : "On"}`) }
       ] }
