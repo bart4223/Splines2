@@ -67,6 +67,7 @@ Status as of 2026-12-26: Phases 1 to 3 done, Phase 4 delivered, waiting for test
 - [x] Display options moved into the menu "Anzeige"
 - [x] The antenna light of the saucer blinks
 - [x] More sample paths: heart, star, flower, trefoil, loops, spiral, wave, racetrack
+- [x] Shooting stars in the starry sky
 - [ ] Tested by Bart4223
 
 ## Phase 5 – Wiki ⬜

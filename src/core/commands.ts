@@ -22,6 +22,8 @@ export type App = {
   setSpeed(speed: number): string;
   setSpeedOf(ship: number, speed: number): string;
   addShip(): string;
+  /** Shrinks the view of the current window until everything is visible. */
+  showAll?(): void;
   removeShip(): string;
   setProfile(profile: Profile): string;
   setCasteljau(on: boolean): string;
@@ -138,13 +140,15 @@ export const COMMANDS: readonly Command[] = [
     } },
   { name: "Spline.Open", usage: "", help: "Open the path.", args: 0,
     run: (a) => edit(a, (doc) => d.setClosed(doc, false), (doc) => `${d.activeSpline(doc).name} is open.`) },
-  { name: "Spline.Sample", usage: "name", help: "Add a sample path (Circle, Eight or Slalom).", args: 1,
+  { name: "Spline.Sample", usage: "name", help: `Add a sample path: ${Object.keys(SAMPLES).join(", ")}.`, args: 1,
     choices: Object.keys(SAMPLES),
     run: (a, [name]) => {
       const key = Object.keys(SAMPLES).find((k) => k.toLowerCase() === name.toLowerCase());
       if (!key) throw new Error(`Sample must be one of: ${Object.keys(SAMPLES).join(", ")}.`);
       const s = SAMPLES[key];
-      return edit(a, (doc) => d.addSample(doc, key, "catmullrom", s.points, s.closed), (doc) => `${doc.active} created.`);
+      const text = edit(a, (doc) => d.addSample(doc, key, s.type ?? "catmullrom", s.points, s.closed, s.sharp), (doc) => `${doc.active} created.`);
+      a.showAll?.();
+      return text;
     } },
   { name: "Spline.Select", usage: "name", help: "Make another spline the active one.", args: 1,
     run: (a, [name]) => edit(a, (doc) => d.selectSpline(doc, name), (doc) => `${doc.active} is active.`) },

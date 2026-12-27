@@ -352,13 +352,13 @@
     for (let v = Math.ceil(-offset / scale / step) * step; v * scale + offset <= length; v += step) values.push(v + 0);
     return { step, values };
   }
+  function random(a, b, c) {
+    let h = Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(c, 1274126177);
+    h = Math.imul(h ^ h >>> 13, 1103515245);
+    return ((h ^ h >>> 16) >>> 0) / 4294967296;
+  }
   function stars(width, height, cell = 46) {
     const all = [];
-    const random = (a, b, c) => {
-      let h = Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(c, 1274126177);
-      h = Math.imul(h ^ h >>> 13, 1103515245);
-      return ((h ^ h >>> 16) >>> 0) / 4294967296;
-    };
     for (let row = 0; row * cell < height; row++) {
       for (let col = 0; col * cell < width; col++) {
         const size = random(col, row, 3);
@@ -371,6 +371,22 @@
       }
     }
     return all;
+  }
+  var METEOR_SLOT = 6;
+  var METEOR_SECONDS = 0.9;
+  function meteor(seconds, width, height, seed = 0) {
+    const slot = Math.floor(seconds / METEOR_SLOT);
+    const start = slot * METEOR_SLOT + random(slot, seed, 5) * (METEOR_SLOT - METEOR_SECONDS);
+    const t = (seconds - start) / METEOR_SECONDS;
+    if (t < 0 || t >= 1) return null;
+    const side = random(slot, seed, 6) < 0.5 ? 1 : -1;
+    const angle = 0.25 + 0.5 * random(slot, seed, 7);
+    const dx = side * Math.cos(angle), dy = Math.sin(angle);
+    const length = 0.55 * width;
+    const x = width * (side > 0 ? 0.05 + 0.4 * random(slot, seed, 8) : 0.55 + 0.4 * random(slot, seed, 8)) + dx * length * t;
+    const y = height * 0.5 * random(slot, seed, 9) + dy * length * t;
+    const tail = 70 * Math.min(1, t * 3);
+    return { x, y, tailX: x - dx * tail, tailY: y - dy * tail, alpha: Math.sin(Math.PI * t) };
   }
 
   // src/core/document.ts
@@ -1032,13 +1048,27 @@
     const all = w.history.doc.splines.flatMap((s) => [...s.points, ...pathOf(s).curve.flat()]);
     w.view = fit(all, w.canvas.clientWidth, w.canvas.clientHeight);
   }
-  function drawStars(g, width, height) {
+  var stillness = matchMedia("(prefers-reduced-motion: reduce)");
+  function drawStars(g, width, height, seed) {
     g.fillStyle = "#fff";
     for (const s of stars(width, height)) {
       g.globalAlpha = s.light;
       g.fillRect(s.x, s.y, s.size, s.size);
     }
     g.globalAlpha = 1;
+    const m = stillness.matches ? null : meteor(performance.now() / 1e3, width, height, seed);
+    if (!m) return;
+    const trail = g.createLinearGradient(m.tailX, m.tailY, m.x, m.y);
+    trail.addColorStop(0, "rgba(255,255,255,0)");
+    trail.addColorStop(1, `rgba(255,255,255,${m.alpha})`);
+    g.strokeStyle = trail;
+    g.lineWidth = 2;
+    g.lineCap = "round";
+    g.beginPath();
+    g.moveTo(m.tailX, m.tailY);
+    g.lineTo(m.x, m.y);
+    g.stroke();
+    g.lineCap = "butt";
   }
   function drawAxes(g, view, color, width, height) {
     const { scale, dx, dy } = view;
@@ -1166,7 +1196,7 @@
     const g = cv.getContext("2d");
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, width, height);
-    if (w.stars) drawStars(g, width, height);
+    if (w.stars) drawStars(g, width, height, w.no);
     const { scale: k, dx, dy } = w.view;
     g.translate(dx, dy);
     g.scale(k, k);
@@ -1259,6 +1289,7 @@
     lamp = !lamp;
     for (const w of wins) if (w.ships.length) draw(w);
   }, BLINK_MS);
+  var animated = (w) => w.ships.some((s) => s.flying) || constructing(w) || w.stars && !stillness.matches;
   var frame = 0;
   var lastTime = 0;
   function tick(time) {
@@ -1266,7 +1297,7 @@
     lastTime = time;
     let flying = false;
     for (const w of wins) {
-      if (!w.ships.some((s) => s.flying) && !constructing(w)) continue;
+      if (!animated(w)) continue;
       w.clock += seconds;
       const doc = shown(w);
       w.ships = w.ships.map((ship) => {
@@ -1274,7 +1305,7 @@
         if (!s) return { ...ship, flying: false };
         return advance(ship, s.points.length < 2 ? 0 : pathOf(s).table.length, ship.speed ?? w.speed, seconds);
       });
-      flying ||= w.ships.some((s) => s.flying) || constructing(w);
+      flying ||= animated(w);
       draw(w);
     }
     frame = flying ? requestAnimationFrame(tick) : 0;
@@ -1314,7 +1345,7 @@
     if (document.activeElement !== speed) speed.value = String(active?.speed ?? DEFAULT_SPEED);
   }
   function refresh() {
-    if (wins.some(constructing)) startTicker();
+    if (wins.some(animated)) startTicker();
     for (const w of wins) {
       const s = activeOf(shown(w));
       w.title.textContent = `Fenster ${w.no}` + (w.name ? ` · ${w.name}` : "") + (s ? ` · ${s.name} (${s.points.length})` : "");

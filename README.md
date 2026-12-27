@@ -88,7 +88,7 @@ The commands follow the notation of Grids. A script is a text file with the same
 | `Window.Arrange` | tile all windows over the free area (button "Anordnen", Cmd+9 in the Mac app) | 3 |
 | `Window.ShowSpline Off` | hide the splines while the ship flies (checkbox "Bahn") | 3 |
 | `Window.Axes On` | coordinate system with grid ("Achsen" in the menu "Anzeige"); origin top left, y grows downwards | 3 |
-| `Window.Stars On` | starry sky behind the splines ("Sternenhimmel" in the menu "Anzeige") | 3 |
+| `Window.Stars On` | starry sky behind the splines ("Sternenhimmel" in the menu "Anzeige"), now and then with a shooting star | 3 |
 | `Window.Overlay On` | show the active points with all curve types | 3 |
 | `File.Save`, `File.Open` | save the window, open a file in a new window | 3 |
 | `Script.Run` | pick a script file and run it | 3 |

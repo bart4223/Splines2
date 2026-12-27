@@ -110,14 +110,30 @@ function fitView(w: Win): void {
   w.view = c.fit(all, w.canvas.clientWidth, w.canvas.clientHeight);
 }
 
+/** Whoever asks the system for less motion gets no shooting stars. */
+const stillness = matchMedia("(prefers-reduced-motion: reduce)");
+
 /** Stars stay where they are on screen, whatever the view is. */
-function drawStars(g: CanvasRenderingContext2D, width: number, height: number): void {
+function drawStars(g: CanvasRenderingContext2D, width: number, height: number, seed: number): void {
   g.fillStyle = "#fff";
   for (const s of c.stars(width, height)) {
     g.globalAlpha = s.light;
     g.fillRect(s.x, s.y, s.size, s.size);
   }
   g.globalAlpha = 1;
+  const m = stillness.matches ? null : c.meteor(performance.now() / 1000, width, height, seed);
+  if (!m) return;
+  const trail = g.createLinearGradient(m.tailX, m.tailY, m.x, m.y);
+  trail.addColorStop(0, "rgba(255,255,255,0)");
+  trail.addColorStop(1, `rgba(255,255,255,${m.alpha})`);
+  g.strokeStyle = trail;
+  g.lineWidth = 2;
+  g.lineCap = "round";
+  g.beginPath();
+  g.moveTo(m.tailX, m.tailY);
+  g.lineTo(m.x, m.y);
+  g.stroke();
+  g.lineCap = "butt";
 }
 
 /** Grid with numbers at the top and left edge. The origin is top left and y grows downwards. */
@@ -260,7 +276,7 @@ function draw(w: Win): void {
   const g = cv.getContext("2d")!;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, width, height);
-  if (w.stars) drawStars(g, width, height);
+  if (w.stars) drawStars(g, width, height, w.no);
   // From here on in document coordinates; k keeps lines, points and labels at their size on screen.
   const { scale: k, dx, dy } = w.view;
   g.translate(dx, dy);
@@ -364,6 +380,9 @@ setInterval(() => {
   for (const w of wins) if (w.ships.length) draw(w);
 }, BLINK_MS);
 
+/** Windows that change from frame to frame. */
+const animated = (w: Win) => w.ships.some((s) => s.flying) || constructing(w) || (w.stars && !stillness.matches);
+
 /** One ticker for all windows. Long pauses (hidden tab) are not caught up. */
 let frame = 0;
 let lastTime = 0;
@@ -372,7 +391,7 @@ function tick(time: number): void {
   lastTime = time;
   let flying = false;
   for (const w of wins) {
-    if (!w.ships.some((s) => s.flying) && !constructing(w)) continue;
+    if (!animated(w)) continue;
     w.clock += seconds;
     const doc = shown(w);
     w.ships = w.ships.map((ship) => {
@@ -380,7 +399,7 @@ function tick(time: number): void {
       if (!s) return { ...ship, flying: false };
       return c.advance(ship, s.points.length < 2 ? 0 : pathOf(s).table.length, ship.speed ?? w.speed, seconds);
     });
-    flying ||= w.ships.some((s) => s.flying) || constructing(w);
+    flying ||= animated(w);
     draw(w);
   }
   frame = flying ? requestAnimationFrame(tick) : 0;
@@ -422,7 +441,7 @@ function syncToolbar(): void {
 }
 
 function refresh(): void {
-  if (wins.some(constructing)) startTicker();
+  if (wins.some(animated)) startTicker();
   for (const w of wins) {
     const s = activeOf(shown(w));
     w.title.textContent = `Fenster ${w.no}` + (w.name ? ` · ${w.name}` : "") + (s ? ` · ${s.name} (${s.points.length})` : "");
