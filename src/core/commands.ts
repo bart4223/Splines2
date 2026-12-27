@@ -10,6 +10,8 @@ import type { Profile } from "./easing.ts";
 import type { SplineType } from "./geometry.ts";
 
 /** What the commands need from the application: the current window and the list of windows. */
+export type Theme = "auto" | "light" | "dark";
+
 export type App = {
   history(): d.History;
   newWindow(): string;
@@ -22,6 +24,8 @@ export type App = {
   setSpeed(speed: number): string;
   setSpeedOf(ship: number, speed: number): string;
   addShip(): string;
+  /** "toggle" switches to the opposite of what is shown now. */
+  setTheme(theme: Theme | "toggle"): string;
   /** Shrinks the view of the current window until everything is visible. */
   showAll?(): void;
   removeShip(): string;
@@ -46,6 +50,8 @@ export type Command = {
   usage: string;
   help: string;
   args: number;
+  /** The last argument may be left out. */
+  optional?: boolean;
   choices?: string[];
   run: (app: App, args: string[]) => string;
 };
@@ -83,6 +89,14 @@ const count = (doc: d.Doc) => `${d.activeSpline(doc).name}: ${d.activeSpline(doc
 export const COMMANDS: readonly Command[] = [
   { name: "Application.Help", usage: "", help: "List all commands.", args: 0, run: () => helpText() },
   { name: "Application.Clear", usage: "", help: "Clear the console.", args: 0, run: (a) => (a.clearLog(), "") },
+  { name: "Application.Dark", usage: "[on|off|auto]", help: "Dark mode on or off, auto follows the system; without a value it switches.", args: 1, optional: true,
+    choices: ["On", "Off", "Auto"],
+    run: (a, [v = "toggle"]) => {
+      const themes = { on: "dark", off: "light", auto: "auto", toggle: "toggle" } as const;
+      const key = v.toLowerCase();
+      if (!Object.hasOwn(themes, key)) throw new Error("Value must be On, Off or Auto.");
+      return a.setTheme(themes[key as keyof typeof themes]);
+    } },
   { name: "Application.ModernLook", usage: "on|off", help: "Switch the modern look.", args: 1, choices: ["On", "Off"],
     run: (a, [v]) => a.setModern(onOff(v)) },
   { name: "Edit.Redo", usage: "", help: "Redo the last undone change.", args: 0,
@@ -205,7 +219,7 @@ export function parse(line: string): { cmd: Command; args: string[] } | { error:
   const [name, ...args] = words;
   const cmd = find(name);
   if (!cmd) return { error: `Unknown command "${name}". Try Application.Help` };
-  if (args.length !== cmd.args) return { error: `Usage: ${cmd.name} ${cmd.usage}`.trim() };
+  if (args.length > cmd.args || args.length < cmd.args - (cmd.optional ? 1 : 0)) return { error: `Usage: ${cmd.name} ${cmd.usage}`.trim() };
   return { cmd, args };
 }
 

@@ -9,8 +9,11 @@
 <style>
   :root { color-scheme: light dark; --bg:#e6e6e6; --bar:#7d7d7d; --panel:#f4f4f4; --head:#8a8a8a; --ink:#222; --line:#888; --curve:#1457c8; --point:#c0392b; --handle:#2e8b57; --halo:transparent; --t-catmullrom:#1457c8; --t-bezier:#d2691e; --t-bspline:#1e8449; --t-natural:#8e44ad; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#1c1c1e; --bar:#3a3a3d; --panel:#242427; --head:#46464a; --ink:#e2e2e6; --line:#55555a; --curve:#6f9dff; --point:#ff7b6b; --handle:#6fcf88; --halo:rgba(255,255,255,.9); --t-catmullrom:#6f9dff; --t-bezier:#ffaa5c; --t-bspline:#6fcf88; --t-natural:#c79bf2; }
+    :root:not(.light) { --bg:#1c1c1e; --bar:#3a3a3d; --panel:#242427; --head:#46464a; --ink:#e2e2e6; --line:#55555a; --curve:#6f9dff; --point:#ff7b6b; --handle:#6fcf88; --halo:rgba(255,255,255,.9); --t-catmullrom:#6f9dff; --t-bezier:#ffaa5c; --t-bspline:#6fcf88; --t-natural:#c79bf2; }
   }
+  /* Application.Dark overrides what the system says. */
+  :root.dark { color-scheme: dark; --bg:#1c1c1e; --bar:#3a3a3d; --panel:#242427; --head:#46464a; --ink:#e2e2e6; --line:#55555a; --curve:#6f9dff; --point:#ff7b6b; --handle:#6fcf88; --halo:rgba(255,255,255,.9); --t-catmullrom:#6f9dff; --t-bezier:#ffaa5c; --t-bspline:#6fcf88; --t-natural:#c79bf2; }
+  :root.light { color-scheme: light; }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
   body { display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 14px system-ui, sans-serif; overflow: hidden; }
@@ -56,8 +59,9 @@
   /* Modern look: same colour variables, quieter bars and rounded shapes. */
   :root.modern { --bg:#eef0f4; --bar:#ffffff; --panel:#ffffff; --head:#f6f7f9; --ink:#1d1d1f; --line:#d8dbe2; --curve:#0a66d8; }
   @media (prefers-color-scheme: dark) {
-    :root.modern { --bg:#111216; --bar:#1b1d23; --panel:#1b1d23; --head:#23262d; --ink:#e8e9ed; --line:#343741; --curve:#5e9bff; }
+    :root.modern:not(.light) { --bg:#111216; --bar:#1b1d23; --panel:#1b1d23; --head:#23262d; --ink:#e8e9ed; --line:#343741; --curve:#5e9bff; }
   }
+  :root.modern.dark { --bg:#111216; --bar:#1b1d23; --panel:#1b1d23; --head:#23262d; --ink:#e8e9ed; --line:#343741; --curve:#5e9bff; }
   .modern header { color: var(--ink); background: var(--bg); border-bottom: 1px solid var(--line); }
   .modern .panel { background: var(--panel); border-color: var(--line); border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
   .modern button, .modern select, .modern input[type=number] { color: var(--ink); background: var(--head); border: 1px solid var(--line); border-radius: 8px; padding: 4px 11px; }
@@ -80,6 +84,7 @@
           <label title="Vergleich der Kurvenarten"><input id="cOverlay" type="checkbox"> Vergleich der Kurven</label>
           <label title="Krümmungskamm"><input id="cCurvature" type="checkbox"> Krümmung</label>
           <label title="Konstruktion nach De Casteljau"><input id="cCasteljau" type="checkbox"> De Casteljau</label>
+          <label title="Dunkles Farbschema"><input id="cDark" type="checkbox"> Dunkel</label>
           <label title="Modern look"><input id="cModern" type="checkbox"> Modern look</label>
       </div></details><button id="bConsole" type="button">Konsole</button></div>
   </section>
@@ -616,6 +621,20 @@
     { name: "Application.Help", usage: "", help: "List all commands.", args: 0, run: () => helpText() },
     { name: "Application.Clear", usage: "", help: "Clear the console.", args: 0, run: (a) => (a.clearLog(), "") },
     {
+      name: "Application.Dark",
+      usage: "[on|off|auto]",
+      help: "Dark mode on or off, auto follows the system; without a value it switches.",
+      args: 1,
+      optional: true,
+      choices: ["On", "Off", "Auto"],
+      run: (a, [v = "toggle"]) => {
+        const themes = { on: "dark", off: "light", auto: "auto", toggle: "toggle" };
+        const key = v.toLowerCase();
+        if (!Object.hasOwn(themes, key)) throw new Error("Value must be On, Off or Auto.");
+        return a.setTheme(themes[key]);
+      }
+    },
+    {
       name: "Application.ModernLook",
       usage: "on|off",
       help: "Switch the modern look.",
@@ -858,7 +877,7 @@
     const [name, ...args] = words;
     const cmd2 = find(name);
     if (!cmd2) return { error: `Unknown command "${name}". Try Application.Help` };
-    if (args.length !== cmd2.args) return { error: `Usage: ${cmd2.name} ${cmd2.usage}`.trim() };
+    if (args.length > cmd2.args || args.length < cmd2.args - (cmd2.optional ? 1 : 0)) return { error: `Usage: ${cmd2.name} ${cmd2.usage}`.trim() };
     return { cmd: cmd2, args };
   }
   function propose(line) {
@@ -1336,6 +1355,7 @@
     const flying = !!active?.ships.some((x) => x.flying);
     $("bFly").textContent = flying ? "Stopp" : "Fliegen";
     $("bFly").disabled = !flying && (s?.points.length ?? 0) < 2;
+    $("cDark").checked = isDark();
     $("cCurvature").checked = !!active?.curvature;
     $("cCasteljau").checked = !!active?.casteljau;
     $("sProfile").value = PROFILE_NAMES[active?.profile ?? "linear"];
@@ -1564,6 +1584,15 @@
     refresh();
     return run2.ok;
   }
+  var systemDark = matchMedia("(prefers-color-scheme: dark)");
+  var theme = "auto";
+  var isDark = () => theme === "dark" || theme === "auto" && systemDark.matches;
+  function applyTheme(next) {
+    theme = next;
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    document.documentElement.classList.toggle("light", theme === "light");
+    refresh();
+  }
   function applyModern(on) {
     document.documentElement.classList.toggle("modern", on);
     $("cModern").checked = on;
@@ -1631,6 +1660,14 @@
     setOverlay: (on) => {
       (active ?? openWindow()).overlay = on;
       return `Comparison ${on ? "on" : "off"}.`;
+    },
+    setTheme: (wanted) => {
+      applyTheme(wanted === "toggle" ? isDark() ? "light" : "dark" : wanted);
+      try {
+        localStorage.setItem("splines.theme", theme);
+      } catch {
+      }
+      return theme === "auto" ? "Colours follow the system." : `Dark mode ${theme === "dark" ? "on" : "off"}.`;
     },
     setModern: (on) => {
       applyModern(on);
@@ -1825,6 +1862,7 @@
   $("cAxes").addEventListener("change", () => run(`Window.Axes ${$("cAxes").checked ? "On" : "Off"}`));
   $("cStars").addEventListener("change", () => run(`Window.Stars ${$("cStars").checked ? "On" : "Off"}`));
   $("cOverlay").addEventListener("change", () => run(`Window.Overlay ${$("cOverlay").checked ? "On" : "Off"}`));
+  $("cDark").addEventListener("change", () => run(`Application.Dark ${$("cDark").checked ? "On" : "Off"}`));
   $("cModern").addEventListener("change", () => run(`Application.ModernLook ${$("cModern").checked ? "On" : "Off"}`));
   $("bOpen").addEventListener("click", () => run("File.Open"));
   $("bSave").addEventListener("click", () => run("File.Save"));
@@ -1872,6 +1910,11 @@
     }
   });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", refresh);
+  try {
+    const stored = localStorage.getItem("splines.theme");
+    if (stored === "dark" || stored === "light") applyTheme(stored);
+  } catch {
+  }
   try {
     applyModern(localStorage.getItem("splines.modern") === "1");
   } catch {
@@ -1939,6 +1982,7 @@
         { label: "Sternenhimmel ein/aus", click: () => run(`Window.Stars ${active?.stars ? "Off" : "On"}`) },
         { label: "Krümmung ein/aus", click: () => run(`Window.Curvature ${active?.curvature ? "Off" : "On"}`) },
         { label: "De Casteljau ein/aus", click: () => run(`Window.Casteljau ${active?.casteljau ? "Off" : "On"}`) },
+        { label: "Dunkel ein/aus", click: () => run("Application.Dark") },
         { label: "Vergleich ein/aus", click: () => run(`Window.Overlay ${active?.overlay ? "Off" : "On"}`) },
         { label: "Modern look ein/aus", click: () => run(`Application.ModernLook ${$("cModern").checked ? "Off" : "On"}`) }
       ] }

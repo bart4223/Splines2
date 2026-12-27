@@ -9,8 +9,11 @@
 <style>
   :root { color-scheme: light dark; --bg:#e6e6e6; --bar:#7d7d7d; --panel:#f4f4f4; --head:#8a8a8a; --ink:#222; --line:#888; --curve:#1457c8; --point:#c0392b; --handle:#2e8b57; --halo:transparent; --t-catmullrom:#1457c8; --t-bezier:#d2691e; --t-bspline:#1e8449; --t-natural:#8e44ad; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#1c1c1e; --bar:#3a3a3d; --panel:#242427; --head:#46464a; --ink:#e2e2e6; --line:#55555a; --curve:#6f9dff; --point:#ff7b6b; --handle:#6fcf88; --halo:rgba(255,255,255,.9); --t-catmullrom:#6f9dff; --t-bezier:#ffaa5c; --t-bspline:#6fcf88; --t-natural:#c79bf2; }
+    :root:not(.light) { --bg:#1c1c1e; --bar:#3a3a3d; --panel:#242427; --head:#46464a; --ink:#e2e2e6; --line:#55555a; --curve:#6f9dff; --point:#ff7b6b; --handle:#6fcf88; --halo:rgba(255,255,255,.9); --t-catmullrom:#6f9dff; --t-bezier:#ffaa5c; --t-bspline:#6fcf88; --t-natural:#c79bf2; }
   }
+  /* Application.Dark overrides what the system says. */
+  :root.dark { color-scheme: dark; --bg:#1c1c1e; --bar:#3a3a3d; --panel:#242427; --head:#46464a; --ink:#e2e2e6; --line:#55555a; --curve:#6f9dff; --point:#ff7b6b; --handle:#6fcf88; --halo:rgba(255,255,255,.9); --t-catmullrom:#6f9dff; --t-bezier:#ffaa5c; --t-bspline:#6fcf88; --t-natural:#c79bf2; }
+  :root.light { color-scheme: light; }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
   body { display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 14px system-ui, sans-serif; overflow: hidden; }
@@ -56,8 +59,9 @@
   /* Modern look: same colour variables, quieter bars and rounded shapes. */
   :root.modern { --bg:#eef0f4; --bar:#ffffff; --panel:#ffffff; --head:#f6f7f9; --ink:#1d1d1f; --line:#d8dbe2; --curve:#0a66d8; }
   @media (prefers-color-scheme: dark) {
-    :root.modern { --bg:#111216; --bar:#1b1d23; --panel:#1b1d23; --head:#23262d; --ink:#e8e9ed; --line:#343741; --curve:#5e9bff; }
+    :root.modern:not(.light) { --bg:#111216; --bar:#1b1d23; --panel:#1b1d23; --head:#23262d; --ink:#e8e9ed; --line:#343741; --curve:#5e9bff; }
   }
+  :root.modern.dark { --bg:#111216; --bar:#1b1d23; --panel:#1b1d23; --head:#23262d; --ink:#e8e9ed; --line:#343741; --curve:#5e9bff; }
   .modern header { color: var(--ink); background: var(--bg); border-bottom: 1px solid var(--line); }
   .modern .panel { background: var(--panel); border-color: var(--line); border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
   .modern button, .modern select, .modern input[type=number] { color: var(--ink); background: var(--head); border: 1px solid var(--line); border-radius: 8px; padding: 4px 11px; }
@@ -80,6 +84,7 @@
           <label title="Vergleich der Kurvenarten"><input id="cOverlay" type="checkbox"> Vergleich der Kurven</label>
           <label title="Krümmungskamm"><input id="cCurvature" type="checkbox"> Krümmung</label>
           <label title="Konstruktion nach De Casteljau"><input id="cCasteljau" type="checkbox"> De Casteljau</label>
+          <label title="Dunkles Farbschema"><input id="cDark" type="checkbox"> Dunkel</label>
           <label title="Modern look"><input id="cModern" type="checkbox"> Modern look</label>
       </div></details><button id="bConsole" type="button">Konsole</button></div>
   </section>

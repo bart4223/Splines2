@@ -94,6 +94,7 @@ The commands follow the notation of Grids. A script is a text file with the same
 | `Script.Run` | pick a script file and run it | 3 |
 | `File.SaveScript` | save the active spline as a script (`Name.txt`) | 3 |
 | `Application.ModernLook On` | switch the modern look | 3 |
+| `Application.Dark`, `Application.Dark On` | dark mode: On, Off, Auto (system) or, without a value, switch ("Dunkel" in the menu "Anzeige") | 4 |
 | `Ship.Add`, `Ship.Remove` | add a ship on the active spline or remove the last one (buttons "+" and "−") | 4 |
 | `Ship.SetSpeedOf 2 300` | give the second ship its own speed | 4 |
 | `Ship.SetProfile EaseInOut` | speed along a lap: Linear, EaseIn, EaseOut, EaseInOut | 4 |

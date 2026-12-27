@@ -431,6 +431,7 @@ function syncToolbar(): void {
   const flying = !!active?.ships.some((x) => x.flying);
   $<HTMLButtonElement>("bFly").textContent = flying ? "Stopp" : "Fliegen";
   $<HTMLButtonElement>("bFly").disabled = !flying && (s?.points.length ?? 0) < 2;
+  $<HTMLInputElement>("cDark").checked = isDark();
   $<HTMLInputElement>("cCurvature").checked = !!active?.curvature;
   $<HTMLInputElement>("cCasteljau").checked = !!active?.casteljau;
   $<HTMLSelectElement>("sProfile").value = c.PROFILE_NAMES[active?.profile ?? "linear"];
@@ -681,6 +682,17 @@ function runScript(text: string): boolean {
   return run.ok;
 }
 
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+let theme: c.Theme = "auto";
+const isDark = () => theme === "dark" || (theme === "auto" && systemDark.matches);
+
+function applyTheme(next: c.Theme): void {
+  theme = next;
+  document.documentElement.classList.toggle("dark", theme === "dark");
+  document.documentElement.classList.toggle("light", theme === "light");
+  refresh();
+}
+
 function applyModern(on: boolean): void {
   document.documentElement.classList.toggle("modern", on);
   $<HTMLInputElement>("cModern").checked = on;
@@ -754,6 +766,11 @@ const app: c.App = {
   setOverlay: (on) => {
     (active ?? openWindow()).overlay = on;
     return `Comparison ${on ? "on" : "off"}.`;
+  },
+  setTheme: (wanted) => {
+    applyTheme(wanted === "toggle" ? (isDark() ? "light" : "dark") : wanted);
+    try { localStorage.setItem("splines.theme", theme); } catch { /* only a convenience */ }
+    return theme === "auto" ? "Colours follow the system." : `Dark mode ${theme === "dark" ? "on" : "off"}.`;
   },
   setModern: (on) => {
     applyModern(on);
@@ -949,6 +966,7 @@ $("cPath").addEventListener("change", () => run(`Window.ShowSpline ${$<HTMLInput
 $("cAxes").addEventListener("change", () => run(`Window.Axes ${$<HTMLInputElement>("cAxes").checked ? "On" : "Off"}`));
 $("cStars").addEventListener("change", () => run(`Window.Stars ${$<HTMLInputElement>("cStars").checked ? "On" : "Off"}`));
 $("cOverlay").addEventListener("change", () => run(`Window.Overlay ${$<HTMLInputElement>("cOverlay").checked ? "On" : "Off"}`));
+$("cDark").addEventListener("change", () => run(`Application.Dark ${$<HTMLInputElement>("cDark").checked ? "On" : "Off"}`));
 $("cModern").addEventListener("change", () => run(`Application.ModernLook ${$<HTMLInputElement>("cModern").checked ? "On" : "Off"}`));
 $("bOpen").addEventListener("click", () => run("File.Open"));
 $("bSave").addEventListener("click", () => run("File.Save"));
@@ -998,6 +1016,10 @@ document.addEventListener("keydown", (e) => {
 });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", refresh);
 
+try {
+  const stored = localStorage.getItem("splines.theme");
+  if (stored === "dark" || stored === "light") applyTheme(stored);
+} catch { /* storage may be blocked */ }
 try { applyModern(localStorage.getItem("splines.modern") === "1"); } catch { /* storage may be blocked */ }
 openWindow();
 print("Welcome to Splines. Click into the window to set points, or try Application.Help");
@@ -1064,6 +1086,7 @@ function icon(): string {
       { label: "Sternenhimmel ein/aus", click: () => run(`Window.Stars ${active?.stars ? "Off" : "On"}`) },
       { label: "Krümmung ein/aus", click: () => run(`Window.Curvature ${active?.curvature ? "Off" : "On"}`) },
       { label: "De Casteljau ein/aus", click: () => run(`Window.Casteljau ${active?.casteljau ? "Off" : "On"}`) },
+      { label: "Dunkel ein/aus", click: () => run("Application.Dark") },
       { label: "Vergleich ein/aus", click: () => run(`Window.Overlay ${active?.overlay ? "Off" : "On"}`) },
       { label: "Modern look ein/aus", click: () => run(`Application.ModernLook ${$<HTMLInputElement>("cModern").checked ? "Off" : "On"}`) },
     ] },

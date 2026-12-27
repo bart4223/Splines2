@@ -8,7 +8,7 @@ function fakeApp() {
     setSpeed: (n) => `speed ${d.checkSpeed(n)}`, save: () => "save", openFile: () => "open", openScript: () => "script", saveScript: () => "saveScript",
     addShip: () => "add", removeShip: () => "remove", setSpeedOf: (n, v) => `ship ${n} ${v}`, setProfile: (p) => p,
     setCasteljau: (on) => `casteljau ${on}`, setCurvature: (on) => `curvature ${on}`, exportPng: () => "png", exportSvg: () => "svg",
-    setOverlay: (on) => `overlay ${on}`, setShowPath: (on) => `path ${on}`, setAxes: (on) => `axes ${on}`, setStars: (on) => `stars ${on}`, setModern: (on) => `modern ${on}` };
+    setOverlay: (on) => `overlay ${on}`, setShowPath: (on) => `path ${on}`, setAxes: (on) => `axes ${on}`, setStars: (on) => `stars ${on}`, setModern: (on) => `modern ${on}`, setTheme: (t) => `theme ${t}` };
   return { app, history };
 }
 
@@ -54,4 +54,12 @@ test("the splines can be switched off for the flight", () => {
   const { app } = fakeApp();
   assert.equal(d.execute(app, "Window.ShowSpline Off").text, "path false");
   assert.equal(d.execute(app, "Window.ShowSpline maybe").ok, false);
+});
+
+test("Application.Dark takes On, Off, Auto or nothing", () => {
+  const app = { setTheme: (t: string) => t } as unknown as d.App;
+  const said = ["Application.Dark", "application.dark on", "Application.Dark Off", "Application.Dark AUTO"].map((l) => d.execute(app, l).text);
+  assert.deepEqual(said, ["toggle", "dark", "light", "auto"]);
+  assert.equal(d.execute(app, "Application.Dark maybe").ok, false);
+  assert.equal(d.execute(app, "Application.Dark on off").ok, false);
 });
