@@ -78,6 +78,10 @@ Status as of 2026-12-27: all phases (0 to 5) done
 - [x] English headings for `wiki.md`
 - [x] Copy `wiki.md` into the GitHub wiki and check (Bart4223)
 
+## Later additions
+
+- [x] Select and move several or all points at once (Bart4223)
+
 ## Decisions (2026-12-25)
 
 - No further legacy code exists

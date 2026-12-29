@@ -24,6 +24,8 @@ export type App = {
   setSpeed(speed: number): string;
   setSpeedOf(ship: number, speed: number): string;
   addShip(): string;
+  /** Selects all points of the active spline in the current window. */
+  selectAll(): string;
   /** "toggle" switches to the opposite of what is shown now. */
   setTheme(theme: Theme | "toggle"): string;
   /** Shrinks the view of the current window until everything is visible. */
@@ -152,6 +154,13 @@ export const COMMANDS: readonly Command[] = [
         return [head, ...s.points.map((p, i) => `    ${i + 1}: ${p.x} ${p.y}`)].join("\n");
       }).join("\n");
     } },
+  { name: "Spline.Move", usage: "dx dy [points]", help: "Move the whole spline, or the points given like 1,3,5-8.", args: 3, optional: true,
+    run: (a, [dx, dy, list]) => edit(a, (doc) => {
+      const count = d.activeSpline(doc).points.length;
+      const ns = list === undefined ? Array.from({ length: count }, (_, i) => i + 1) : d.pointList(list, count);
+      return d.movePoints(doc, ns, num(dx), num(dy));
+    }, () => "Moved.") },
+  { name: "Spline.SelectAll", usage: "", help: "Select all points of the active spline.", args: 0, run: (a) => a.selectAll() },
   { name: "Spline.MovePoint", usage: "n x y", help: "Move point n.", args: 3,
     run: (a, [n, x, y]) => edit(a, (doc) => d.movePoint(doc, num(n), num(x), num(y)), count) },
   { name: "Spline.New", usage: "name type", help: "Create a spline (CatmullRom, Bezier, BSpline or Natural).", args: 2,

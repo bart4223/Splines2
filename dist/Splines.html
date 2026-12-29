@@ -101,7 +101,7 @@
   <section class="panel" aria-label="Bearbeiten">
     <h2>Bearbeiten</h2>
       <div class="line"><button id="bUndo" type="button" title="Rückgängig (Cmd+Z)" aria-label="Rückgängig">↶</button><button id="bRedo" type="button" title="Wiederholen (Umschalt+Cmd+Z)" aria-label="Wiederholen">↷</button></div>
-      <div class="line"><button id="bDelete" type="button" title="Punkt löschen (Entf)">✕ Punkt</button></div>
+      <div class="line"><button id="bDelete" type="button" title="Punkt löschen (Entf)">✕</button><button id="bAll" type="button" title="Alle Punkte auswählen (Cmd+A). Shift-Klick oder Shift-Rahmen wählt einzelne, Alt-Ziehen verschiebt den ganzen Spline.">Alle</button></div>
   </section>
   <section class="panel" aria-label="Schiff">
     <h2>Schiff</h2>
@@ -450,6 +450,30 @@
       return { ...s, points: s.points.map((p, k) => k === i ? { ...p, x: coord(x), y: coord(y) } : p) };
     });
   }
+  function movePoints(doc, ns, dx, dy) {
+    if (!ns.length || dx === 0 && dy === 0) return doc;
+    return change(doc, (s) => {
+      const moved = new Set(ns.map((n2) => index(s, n2)));
+      return { ...s, points: s.points.map((p, k) => moved.has(k) ? { ...p, x: coord(p.x + dx), y: coord(p.y + dy) } : p) };
+    });
+  }
+  function deletePoints(doc, ns) {
+    if (!ns.length) return doc;
+    return change(doc, (s) => {
+      const gone = new Set(ns.map((n2) => index(s, n2)));
+      return { ...s, points: s.points.filter((_p, k) => !gone.has(k)) };
+    });
+  }
+  function pointList(text, count2) {
+    const out = /* @__PURE__ */ new Set();
+    for (const part of text.split(",")) {
+      const m = /^(\d+)(?:-(\d+))?$/.exec(part);
+      const from = Number(m?.[1]), to = Number(m?.[2] ?? m?.[1]);
+      if (!m || from < 1 || to > count2 || from > to) throw new Error(`Points are written like 1,3,5-8, with numbers from 1 to ${count2}.`);
+      for (let n2 = from; n2 <= to; n2++) out.add(n2);
+    }
+    return [...out].sort((a, b) => a - b);
+  }
   function deletePoint(doc, n2) {
     return change(doc, (s) => {
       const i = index(s, n2);
@@ -744,6 +768,19 @@
         }).join("\n");
       }
     },
+    {
+      name: "Spline.Move",
+      usage: "dx dy [points]",
+      help: "Move the whole spline, or the points given like 1,3,5-8.",
+      args: 3,
+      optional: true,
+      run: (a, [dx, dy, list2]) => edit(a, (doc) => {
+        const count2 = activeSpline(doc).points.length;
+        const ns = list2 === void 0 ? Array.from({ length: count2 }, (_, i) => i + 1) : pointList(list2, count2);
+        return movePoints(doc, ns, num(dx), num(dy));
+      }, () => "Moved.")
+    },
+    { name: "Spline.SelectAll", usage: "", help: "Select all points of the active spline.", args: 0, run: (a) => a.selectAll() },
     {
       name: "Spline.MovePoint",
       usage: "n x y",
@@ -1137,7 +1174,7 @@
   var saucer_default = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAWfmNhQlgAABZ+anVtYgAAAB5qdW1kYzJwYQARABCAAACqADibcQNjMnBhAAAAFlhqdW1iAAAAR2p1bWRjMm1hABEAEIAAAKoAOJtxA3VybjpjMnBhOjJmOTVlNjljLTc4YmMtNDI5OS05N2IxLWJkYTU0ODE5OWMxYQAAAAOTanVtYgAAAClqdW1kYzJhcwARABCAAACqADibcQNjMnBhLmFzc2VydGlvbnMAAAAAuGp1bWIAAABEanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5pbmdyZWRpZW50LnYzAAAAABhjMnNoKENVxYdzpbuSlGAqFMjVpAAAAGxjYm9yo2lkYzpmb3JtYXRpaW1hZ2UvcG5namluc3RhbmNlSUR4LHhtcDppaWQ6M2E5MjgxOGMtOWQxMS00MGUyLWE1Y2EtMDk4NDkzMzIyOGZjbHJlbGF0aW9uc2hpcGhwYXJlbnRPZgAAAeJqdW1iAAAAQWp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuYWN0aW9ucy52MgAAAAAYYzJzaOvrvt0WiTUkaxbCFoa1rnQAAAGZY2JvcqJnYWN0aW9uc4KiZmFjdGlvbmtjMnBhLm9wZW5lZGpwYXJhbWV0ZXJzoWtpbmdyZWRpZW50c4GiY3VybHgtc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5pbmdyZWRpZW50LnYzZGhhc2hYIKcKypcRuIANmFJNOV2SH8B3yEPGJKe41GtHA9d8yeCWpGZhY3Rpb254HWNvbS5hbnRocm9waWMuY2xhdWRlLnByb3ZpZGVkanBhcmFtZXRlcnOheB9jb20uYW50aHJvcGljLm9yaWdpbi1jb25maWRlbmNlZ3Vua25vd25rZGVzY3JpcHRpb254ZkNsYXVkZSBwcm92aWRlZCB0aGlzIGZpbGUgYXQgdGhlIHJlcXVlc3Qgb2YgYSB1c2VyIGFuZCBtYXkgaGF2ZSBjcmVhdGVkIG9yIG1vZGlmaWVkIHRoZSBmaWxlIGNvbnRlbnRzLm1zb2Z0d2FyZUFnZW50oWRuYW1lZkNsYXVkZXJhbGxBY3Rpb25zSW5jbHVkZWT1AAAAyGp1bWIAAABAanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5oYXNoLmRhdGEAAAAAGGMyc2j/Ar3NSPvRLSt/xAXlAmTHAAAAgGNib3KlY2FsZ2ZzaGEyNTZjcGFkTQAAAAAAAAAAAAAAAABkaGFzaFggqT8c9Apq2HCnoWcwwh+mPIO4Vi/4ankapKgLMP9+f59kbmFtZW5qdW1iZiBtYW5pZmVzdGpleGNsdXNpb25zgaJlc3RhcnQYIWZsZW5ndGgZFooAAAI+anVtYgAAACdqdW1kYzJjbAARABCAAACqADibcQNjMnBhLmNsYWltLnYyAAAAAg9jYm9ypWNhbGdmc2hhMjU2aXNpZ25hdHVyZXhNc2VsZiNqdW1iZj0vYzJwYS91cm46YzJwYToyZjk1ZTY5Yy03OGJjLTQyOTktOTdiMS1iZGE1NDgxOTljMWEvYzJwYS5zaWduYXR1cmVqaW5zdGFuY2VJRHgseG1wOmlpZDo2NDA5MzFhMC02ZWMwLTQ2ZmItOWJkYy1iNmRmYWFiODk0NTZyY3JlYXRlZF9hc3NlcnRpb25zg6JjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggpwrKlxG4gA2YUk05XZIfwHfIQ8Ykp7jUa0cD13zJ4JaiY3VybHgqc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5hY3Rpb25zLnYyZGhhc2hYIHc9xg/XoSOVkSIFkZnwbHstsRs8mllYkQ+c97BVA3d/omN1cmx4KXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaGFzaC5kYXRhZGhhc2hYIHrIoC2urt/X57bnvXJrSg5gcqVHwzONGZRHYwHWREGkdGNsYWltX2dlbmVyYXRvcl9pbmZvo2RuYW1lb0FudGhyb3BpYyBGaWxlc2d2ZXJzaW9uZTEuMC4wa3NwZWNWZXJzaW9uZTIuNC4wAAAQOGp1bWIAAAAoanVtZGMyY3MAEQAQgAAAqgA4m3EDYzJwYS5zaWduYXR1cmUAAAAQCGNib3LShFkCEqIBJhghWQIKMIICBjCCAY2gAwIBAgIUQOWgCu7COdC+uIP6BkIFPWdVEwAwCgYIKoZIzj0EAwMwSTEXMBUGA1UEChMOQW50aHJvcGljLCBQQkMxLjAsBgNVBAMTJUFudGhyb3BpYyBDb250ZW50IENyZWRlbnRpYWxzIFJvb3QgQ0EwHhcNMjYwODA3MTg0MzU2WhcNMjgwODA2MTk0MzU2WjBEMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEpMCcGA1UEAxMgQW50aHJvcGljIENsYXVkZSBDb250ZW50IFNpZ25pbmcwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAASYegpry1AYBRTVNL1CpTlbROnY3dey+UrsF9C3phYrATN3ZHf93Mo8RQN0KOUuOn19P4oWNFWe5n2/She9N7eTo1gwVjAOBgNVHQ8BAf8EBAMCB4AwFQYDVR0lBA4wDAYKKwYBBAGD6F4CATAMBgNVHRMBAf8EAjAAMB8GA1UdIwQYMBaAFM5R4gSBTmRbI/jjxM+aPpzB11zCMAoGCCqGSM49BAMDA2cAMGQCMDFzHRSeAXrSy1WOzkbhPZ6Km2wGTmZ/2gK18k8BQGXyqz88Rdrz6CTX9flAnYNVxgIwcF9c3fVhqmJKpi+UhasNUMko69cyX6STPfta3Q8EjyzDjzoyrol46FP6VFHhvUcJoWNwYWRZDZ4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2WEBuMkWN8wV97xI+FhDYjAKlihge/4jW/5rSTFwk7oPrlG+KrDgk9deBj+xban73kAm/jSroELmHFIWoagw6PzOBxr4pJgAAAMJJREFUeNrtltEJgDAMRJ2ja3Sn7tQ5XMOdKlQF0aS5hIYgGLif2uaeJjQuyx+fjpxbV5T5mlJXDEQ4QHgJfoBQgMv4qTBjd4ibQSmF1XwQwFSEmWVOwUhrdgjCfNsO3ZOjazoI5q2sAHoIpuaWErANygKdD7KDVACuGkWttXnLfsO5fg2nuos9IXW+p14AsSUQGhJpWEsOfPQijWvJgdyGo+RT9pgPzd5Hjl/w5wQphTyYqKGiGFaaM/gcsNya6JkzduWhGn0esb/lAAAAAElFTkSuQmCC";
 
   // src/assets/saucer-off.png
-  var saucer_off_default = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABS0lEQVR4Xu1WCw7CIAztjDfiTuNMeCZ7phnmYC1rofs5TXwJMUJpH/0O4I+fhnPDuHbgtvkuNbyDxHYCX4FLQ3AQLg/B5QS6TZ7Ush5xtb51FyzltpKEjQAx3DunOu2BOJ8ZidQJTIZrRjVkMg0iehIWxqNC9kKA6l4m3QibTEAw/gwwrkQi/rb2LCSWBHa4XUKLxDIHnBukmKeX0zPrXgrXAogdJzC9Xs/z7SD1wSrlLqkUhY9CURWMQOj7o8yo8N6zs3cIGqVyGhDnEJwR9xpSmHMIXKXFngGc2nYmUHa5T0GdBSGE/LXrvV/I0fOIlox0HqEPI5qY0kApE7clowwlsQ/QblgLTeqKJhmAQSIhzgKmWGFuAmLH2rVQ7rMHhAnYdCtFUl4SjiQAxkfFNXoiYpJjHpCGkISkLKH8X0Npg+WAtRStchTanRcQwbX0RHyP+wAAAABJRU5ErkJggg==";
+  var saucer_off_default = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAWfmNhQlgAABZ+anVtYgAAAB5qdW1kYzJwYQARABCAAACqADibcQNjMnBhAAAAFlhqdW1iAAAAR2p1bWRjMm1hABEAEIAAAKoAOJtxA3VybjpjMnBhOjZlNjFkZjVmLTAwNmMtNDU1ZC1iYTE5LTZlODA5MzdkZTQ5MAAAAAOTanVtYgAAAClqdW1kYzJhcwARABCAAACqADibcQNjMnBhLmFzc2VydGlvbnMAAAAAuGp1bWIAAABEanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5pbmdyZWRpZW50LnYzAAAAABhjMnNoog12sJVqbNmbELUISBnuIwAAAGxjYm9yo2lkYzpmb3JtYXRpaW1hZ2UvcG5namluc3RhbmNlSUR4LHhtcDppaWQ6NmVlODMwZTktNzdiNC00MjJmLTk0MDAtNmIwNDE1ODM4NWYxbHJlbGF0aW9uc2hpcGhwYXJlbnRPZgAAAeJqdW1iAAAAQWp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuYWN0aW9ucy52MgAAAAAYYzJzaHeI3zpn8YvsN7FoVdb1MREAAAGZY2JvcqJnYWN0aW9uc4KiZmFjdGlvbmtjMnBhLm9wZW5lZGpwYXJhbWV0ZXJzoWtpbmdyZWRpZW50c4GiY3VybHgtc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5pbmdyZWRpZW50LnYzZGhhc2hYIJgvapvthUM5QXCAsLdLcNBCrxfP9OY89y05yzFQVwcGpGZhY3Rpb254HWNvbS5hbnRocm9waWMuY2xhdWRlLnByb3ZpZGVkanBhcmFtZXRlcnOheB9jb20uYW50aHJvcGljLm9yaWdpbi1jb25maWRlbmNlZ3Vua25vd25rZGVzY3JpcHRpb254ZkNsYXVkZSBwcm92aWRlZCB0aGlzIGZpbGUgYXQgdGhlIHJlcXVlc3Qgb2YgYSB1c2VyIGFuZCBtYXkgaGF2ZSBjcmVhdGVkIG9yIG1vZGlmaWVkIHRoZSBmaWxlIGNvbnRlbnRzLm1zb2Z0d2FyZUFnZW50oWRuYW1lZkNsYXVkZXJhbGxBY3Rpb25zSW5jbHVkZWT1AAAAyGp1bWIAAABAanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5oYXNoLmRhdGEAAAAAGGMyc2hxM41psnbRmNxqBUd2wUJDAAAAgGNib3KlY2FsZ2ZzaGEyNTZjcGFkTQAAAAAAAAAAAAAAAABkaGFzaFggFzQyWTDZG4/18w6y7xcylBa/cXz2BwVLI/I+bn7nwylkbmFtZW5qdW1iZiBtYW5pZmVzdGpleGNsdXNpb25zgaJlc3RhcnQYIWZsZW5ndGgZFooAAAI+anVtYgAAACdqdW1kYzJjbAARABCAAACqADibcQNjMnBhLmNsYWltLnYyAAAAAg9jYm9ypWNhbGdmc2hhMjU2aXNpZ25hdHVyZXhNc2VsZiNqdW1iZj0vYzJwYS91cm46YzJwYTo2ZTYxZGY1Zi0wMDZjLTQ1NWQtYmExOS02ZTgwOTM3ZGU0OTAvYzJwYS5zaWduYXR1cmVqaW5zdGFuY2VJRHgseG1wOmlpZDoxYWE0N2I0YS00OTM3LTQyOTktYTA1Zi1lMzU1YmFlZDJmYTNyY3JlYXRlZF9hc3NlcnRpb25zg6JjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggmC9qm+2FQzlBcICwt0tw0EKvF8/05jz3LTnLMVBXBwaiY3VybHgqc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5hY3Rpb25zLnYyZGhhc2hYIN6y/klHx7t9hx6TK8knEu9PQ2CfqnRuuYVD0RO9u7bDomN1cmx4KXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaGFzaC5kYXRhZGhhc2hYIEDLRGZEOH4z6znVj1vClF2E/MH6ppuUz+D0qp8prqQtdGNsYWltX2dlbmVyYXRvcl9pbmZvo2RuYW1lb0FudGhyb3BpYyBGaWxlc2d2ZXJzaW9uZTEuMC4wa3NwZWNWZXJzaW9uZTIuNC4wAAAQOGp1bWIAAAAoanVtZGMyY3MAEQAQgAAAqgA4m3EDYzJwYS5zaWduYXR1cmUAAAAQCGNib3LShFkCEqIBJhghWQIKMIICBjCCAY2gAwIBAgIUQOWgCu7COdC+uIP6BkIFPWdVEwAwCgYIKoZIzj0EAwMwSTEXMBUGA1UEChMOQW50aHJvcGljLCBQQkMxLjAsBgNVBAMTJUFudGhyb3BpYyBDb250ZW50IENyZWRlbnRpYWxzIFJvb3QgQ0EwHhcNMjYwODA3MTg0MzU2WhcNMjgwODA2MTk0MzU2WjBEMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEpMCcGA1UEAxMgQW50aHJvcGljIENsYXVkZSBDb250ZW50IFNpZ25pbmcwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAASYegpry1AYBRTVNL1CpTlbROnY3dey+UrsF9C3phYrATN3ZHf93Mo8RQN0KOUuOn19P4oWNFWe5n2/She9N7eTo1gwVjAOBgNVHQ8BAf8EBAMCB4AwFQYDVR0lBA4wDAYKKwYBBAGD6F4CATAMBgNVHRMBAf8EAjAAMB8GA1UdIwQYMBaAFM5R4gSBTmRbI/jjxM+aPpzB11zCMAoGCCqGSM49BAMDA2cAMGQCMDFzHRSeAXrSy1WOzkbhPZ6Km2wGTmZ/2gK18k8BQGXyqz88Rdrz6CTX9flAnYNVxgIwcF9c3fVhqmJKpi+UhasNUMko69cyX6STPfta3Q8EjyzDjzoyrol46FP6VFHhvUcJoWNwYWRZDZ4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2WEBVGQg+thTekGIpbpnaxMzxQkH12nN6/SfxcQRfIHaeOo0u/QauTh2zv0VFREIKJZ3ZamRb8bQMUZ9emwJ4Gvt3f5qiGQAAAUtJREFUeF7tVgsOwiAM7Yw34k7jTHgme6YZ5mAta6H7OU18CTFCaR/9DuCPn4Zzw7h24Lb5LjW8g8R2Al+BS0NwEC4PweUEuk2e1LIecbW+dRcs5baShI0AMdw7pzrtgTifGYnUCUyGa0Y1ZDINInoSFsajQvZCgOpeJt0Im0xAMP4MMK5EIv629iwklgR2uF1Ci8QyB5wbpJinl9Mz614K1wKIHScwvV7P8+0g9cEq5S6pFIWPQlEVjEDo+6PMqPDes7N3CBqlchoQ5xCcEfcaUphzCFylxZ4BnNp2JlB2uU9BnQUhhPy1671fyNHziJaMdB6hDyOamNJAKRO3JaMMJbEP0G5YC03qiiYZgEEiIc4CplhhbgJix9q1UO6zB4QJ2HQrRVJeEo4kAMZHxTV6ImKSYx6QhpCEpCyh/F9DaYPlgLUUrXIU2p0XEMG19ER8j/sAAAAASUVORK5CYII=";
 
   // src/ui.ts
   var $ = (id) => document.getElementById(id);
@@ -1404,8 +1441,15 @@
         }
         g.fillStyle = color("--point");
         g.beginPath();
-        g.arc(p.x, p.y, (p.id === w.selected ? 7 : 5) / k, 0, 7);
+        g.arc(p.x, p.y, (w.selected.includes(p.id) ? 7 : 5) / k, 0, 7);
         g.fill();
+        if (w.selected.length > 1 && w.selected.includes(p.id)) {
+          g.strokeStyle = color("--ink");
+          g.lineWidth = 1.5 / k;
+          g.beginPath();
+          g.arc(p.x, p.y, 10 / k, 0, 7);
+          g.stroke();
+        }
         g.fillStyle = color("--ink");
         g.font = `${11 / k}px system-ui, sans-serif`;
         g.fillText(String(i + 1), p.x + 8 / k, p.y - 6 / k);
@@ -1415,6 +1459,14 @@
     const current = activeOf(doc);
     if (current && constructing(w)) notes.push(drawCasteljau(g, w, current, color, k));
     drawShips(g, w, doc, color("--halo"));
+    const box = w.drag?.kind === "box" ? w.drag : null;
+    if (box) {
+      g.strokeStyle = color("--ink");
+      g.lineWidth = 1 / k;
+      g.setLineDash([4 / k, 3 / k]);
+      g.strokeRect(box.from.x, box.from.y, box.to.x - box.from.x, box.to.y - box.from.y);
+      g.setLineDash([]);
+    }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (w.profile !== "linear") drawProfile(g, w, color, width, height);
     g.fillStyle = color("--ink");
@@ -1487,7 +1539,8 @@
     $("cPath").checked = active?.showPath ?? true;
     $("cAxes").checked = !!active?.axes;
     $("cStars").checked = !!active?.stars;
-    $("bDelete").disabled = !s?.points.some((p) => p.id === active?.selected);
+    $("bAll").disabled = !s?.points.length;
+    $("bDelete").disabled = !s?.points.some((p) => active?.selected.includes(p.id));
     $("bUndo").disabled = !active?.history.canUndo;
     $("bRedo").disabled = !active?.history.canRedo;
     const flying = !!active?.ships.some((x) => x.flying);
@@ -1537,50 +1590,75 @@
     const doc = w.history.doc;
     const s = activeOf(doc);
     const hit = (a, x, y) => Math.hypot(a.x - x, a.y - y) <= 9 / w.view.scale;
-    const start = (kind, n2, sign = 1) => {
-      w.drag = { kind, n: n2, sign, base: doc, preview: doc };
+    const start = (kind, more = {}) => {
+      w.drag = { kind, n: 0, sign: 1, ns: [], from: at, to: at, only: null, base: doc, preview: doc, ...more };
       w.canvas.setPointerCapture(e.pointerId);
+      refresh();
     };
+    const all = s?.points.map((_p, i) => i + 1) ?? [];
+    if (e.altKey && s?.points.length) {
+      w.selected = s.points.map((p) => p.id);
+      return start("move", { ns: all });
+    }
     if (s) {
       const i = s.points.findIndex((p) => hit(at, p.x, p.y));
       if (i >= 0) {
-        w.selected = s.points[i].id;
-        start("point", i + 1);
-        return refresh();
+        const id = s.points[i].id;
+        if (e.shiftKey) {
+          w.selected = w.selected.includes(id) ? w.selected.filter((x) => x !== id) : [...w.selected, id];
+          return refresh();
+        }
+        const group = w.selected.includes(id);
+        if (!group) w.selected = [id];
+        return start("move", { ns: selectedNumbers(w), only: group ? id : null });
       }
       if (s.type === "bezier" && s.points.length > 1) {
         for (let k = 0; k < s.points.length; k++) {
           const h = handleOf(s, k), p = s.points[k];
           for (const sign of [1, -1]) {
-            if (hit(at, p.x + sign * h.x, p.y + sign * h.y)) return start("handle", k + 1, sign);
+            if (hit(at, p.x + sign * h.x, p.y + sign * h.y)) return start("handle", { n: k + 1, sign });
           }
         }
       }
     }
+    if (e.shiftKey) return start("box");
     let next = doc;
     if (!s) next = newSpline(next, freeName(next), $("sType").value === "Bezier" ? "bezier" : "catmullrom");
-    w.selected = next.nextId;
+    w.selected = [next.nextId];
     next = addPoint(next, at.x, at.y);
     w.history.commit(next);
     refresh();
+  }
+  function selectedNumbers(w) {
+    return activeOf(w.history.doc)?.points.flatMap((p, i) => w.selected.includes(p.id) ? [i + 1] : []) ?? [];
   }
   function pointerMove(w, e) {
     const at = local(w, e);
     say(`x ${at.x}  y ${at.y}`);
     const d = w.drag;
     if (!d) return;
-    const p = activeSpline(d.base).points[d.n - 1];
-    if (d.kind === "point") {
-      d.preview = at.x === p.x && at.y === p.y ? d.base : movePoint(d.base, d.n, at.x, at.y);
-    } else {
+    d.to = at;
+    if (at.x !== d.from.x || at.y !== d.from.y) d.only = null;
+    if (d.kind === "move") {
+      d.preview = movePoints(d.base, d.ns, at.x - d.from.x, at.y - d.from.y);
+    } else if (d.kind === "handle") {
+      const p = activeSpline(d.base).points[d.n - 1];
       d.preview = setHandle(d.base, d.n, { x: d.sign * (at.x - p.x), y: d.sign * (at.y - p.y) });
     }
     draw(w);
   }
   function pointerUp(w) {
-    if (!w.drag) return;
-    w.history.commit(w.drag.preview);
+    const d = w.drag;
+    if (!d) return;
     w.drag = null;
+    if (d.kind === "box") {
+      const inside = (v, a, b) => v >= Math.min(a, b) && v <= Math.max(a, b);
+      const found = activeOf(d.base)?.points.filter((p) => inside(p.x, d.from.x, d.to.x) && inside(p.y, d.from.y, d.to.y)) ?? [];
+      w.selected = found.map((p) => p.id);
+    } else {
+      w.history.commit(d.preview);
+      if (d.only !== null) w.selected = [d.only];
+    }
     refresh();
   }
   function openWindow(doc = emptyDoc(), name = null) {
@@ -1592,7 +1670,7 @@
     el.innerHTML = `<div class="wh"><b></b><button type="button" title="Fenster schließen">×</button></div><canvas></canvas>`;
     const head = el.querySelector(".wh");
     const close = head.querySelector("button");
-    const w = { no, el, canvas: el.querySelector("canvas"), title: head.querySelector("b"), history: new History(doc), selected: null, drag: null, ships: [], speed: DEFAULT_SPEED, profile: "linear", casteljau: false, curvature: false, clock: 0, name, saved: doc, overlay: false, axes: false, stars: false, showPath: true, view: IDENTITY, fitted: false };
+    const w = { no, el, canvas: el.querySelector("canvas"), title: head.querySelector("b"), history: new History(doc), selected: [], drag: null, ships: [], speed: DEFAULT_SPEED, profile: "linear", casteljau: false, curvature: false, clock: 0, name, saved: doc, overlay: false, axes: false, stars: false, showPath: true, view: IDENTITY, fitted: false };
     wins.push(w);
     desk.append(el);
     el.addEventListener("pointerdown", () => focus(w));
@@ -1896,6 +1974,13 @@
       startTicker();
       return w.ships.length > 1 ? `${w.ships.length} ships are flying.` : `The ship flies on ${s.name}.`;
     },
+    selectAll: () => {
+      const w = active;
+      const s = w && activeOf(w.history.doc);
+      if (!w || !s?.points.length) return "There are no points.";
+      w.selected = s.points.map((p) => p.id);
+      return `${w.selected.length} points selected.`;
+    },
     showAll: () => {
       const w = active;
       if (!w) return;
@@ -2072,10 +2157,15 @@
   $("cClosed").addEventListener("change", () => run($("cClosed").checked ? "Spline.Close" : "Spline.Open"));
   function deleteSelected() {
     if (!active || pathHidden(active)) return;
-    const n2 = (activeOf(active.history.doc)?.points.findIndex((p) => p.id === active.selected) ?? -1) + 1;
-    if (n2 > 0) run(`Spline.DeletePoint ${n2}`);
+    const ns = selectedNumbers(active);
+    if (!ns.length) return;
+    if (ns.length === 1) return void run(`Spline.DeletePoint ${ns[0]}`);
+    active.history.commit(deletePoints(active.history.doc, ns));
+    active.selected = [];
+    refresh();
   }
   $("bDelete").addEventListener("click", deleteSelected);
+  $("bAll").addEventListener("click", () => run("Spline.SelectAll"));
   $("bUndo").addEventListener("click", () => run("Edit.Undo"));
   $("bRedo").addEventListener("click", () => run("Edit.Redo"));
   function toggleConsole() {
@@ -2096,6 +2186,18 @@
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
       e.preventDefault();
       run(e.shiftKey ? "Edit.Redo" : "Edit.Undo");
+    } else if (mod && key === "a") {
+      e.preventDefault();
+      run("Spline.SelectAll");
+    } else if (e.key === "Escape") {
+      if (active) active.selected = [];
+      refresh();
+    } else if (e.key.startsWith("Arrow") && !mod && active && !pathHidden(active) && selectedNumbers(active).length) {
+      e.preventDefault();
+      const step = e.shiftKey ? 10 : 1;
+      const [dx, dy] = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key] ?? [0, 0];
+      active.history.commit(movePoints(active.history.doc, selectedNumbers(active), dx, dy));
+      refresh();
     } else if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
       deleteSelected();
@@ -2159,6 +2261,7 @@
       ] },
       { role: "editMenu" },
       { label: "Spline", submenu: [
+        { label: "Alle Punkte auswählen", click: () => run("Spline.SelectAll") },
         item("Rückgängig (⌘Z)", "Edit.Undo"),
         item("Wiederholen (Umschalt+⌘Z)", "Edit.Redo"),
         { type: "separator" },

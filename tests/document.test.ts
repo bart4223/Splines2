@@ -37,3 +37,20 @@ test("undo and redo", () => {
   assert.equal(h.doc.splines.length, 1);
   assert.equal(h.redo(), false);
 });
+
+test("several points move and go together, handles stay with their points", () => {
+  let doc = d.newSpline(d.emptyDoc(), "A", "bezier");
+  for (const x of [10, 20, 30, 40]) doc = d.addPoint(doc, x, 5);
+  doc = d.setHandle(doc, 2, { x: 3, y: 4 });
+  const moved = d.movePoints(doc, [2, 3], 100, -5);
+  assert.deepEqual(moved.splines[0].points.map((p) => [p.x, p.y]), [[10, 5], [120, 0], [130, 0], [40, 5]]);
+  assert.deepEqual(moved.splines[0].points[1].handle, { x: 3, y: 4 });
+  assert.equal(d.movePoints(doc, [1], 0, 0), doc);
+  assert.throws(() => d.movePoints(doc, [5], 1, 1));
+  assert.deepEqual(d.deletePoints(doc, [1, 3]).splines[0].points.map((p) => p.x), [20, 40]);
+});
+
+test("point lists", () => {
+  assert.deepEqual(d.pointList("3,1,5-7,6", 8), [1, 3, 5, 6, 7]);
+  for (const bad of ["0", "9", "4-2", "a", "1,,2", ""]) assert.throws(() => d.pointList(bad, 8), bad);
+});

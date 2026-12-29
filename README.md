@@ -74,6 +74,8 @@ The commands follow the notation of Grids. A script is a text file with the same
 | `Spline.AddPoint 100 200` | append a control point | 1 |
 | `Spline.MovePoint 2 320 100` | move the second point | 1 |
 | `Spline.DeletePoint 3` | delete the third point | 1 |
+| `Spline.Move 20 -10`, `Spline.Move 20 -10 1,3,5-8` | move all points, or only the listed ones | 1 |
+| `Spline.SelectAll` | select all points | 1 |
 | `Spline.Close`, `Spline.Open` | close or open the path | 1 |
 | `Spline.Select Orbit`, `Spline.Delete`, `Spline.List` | choose, delete or list splines | 1 |
 | `Spline.SetHandle 1 60 -50` | set a Bézier handle | 1 |
@@ -144,7 +146,13 @@ The toolbar is grouped into the panels Fenster, Datei, Spline, Bearbeiten, Schif
 | --- | --- |
 | Add a point | click on empty space |
 | Move a point or Bézier handle | drag |
-| Delete the selected point | Delete or Backspace |
+| Delete the selected points | Delete or Backspace |
+| Add or remove a point from the selection | Shift-click |
+| Select points with a rectangle | Shift-drag on empty space |
+| Select all points | Cmd/Ctrl+A or "Alle" |
+| Move the selection | drag one of its points, or arrow keys (Shift: 10 px) |
+| Move the whole spline | Alt-drag anywhere |
+| Clear the selection | Escape |
 | Undo / redo | Cmd+Z / Shift+Cmd+Z (Ctrl works too) |
 | Save / open | Cmd+S / Cmd+O |
 | Start / stop the ship | button "Fliegen" / "Stopp" |

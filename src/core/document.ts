@@ -74,6 +74,35 @@ export function movePoint(doc: Doc, n: number, x: number, y: number): Doc {
   });
 }
 
+/** Moves several points at once; handles are relative and travel with their point. */
+export function movePoints(doc: Doc, ns: readonly number[], dx: number, dy: number): Doc {
+  if (!ns.length || (dx === 0 && dy === 0)) return doc;
+  return change(doc, (s) => {
+    const moved = new Set(ns.map((n) => index(s, n)));
+    return { ...s, points: s.points.map((p, k) => (moved.has(k) ? { ...p, x: coord(p.x + dx), y: coord(p.y + dy) } : p)) };
+  });
+}
+
+export function deletePoints(doc: Doc, ns: readonly number[]): Doc {
+  if (!ns.length) return doc;
+  return change(doc, (s) => {
+    const gone = new Set(ns.map((n) => index(s, n)));
+    return { ...s, points: s.points.filter((_p, k) => !gone.has(k)) };
+  });
+}
+
+/** Point numbers written like "1,3,5-8", for a spline with count points. */
+export function pointList(text: string, count: number): number[] {
+  const out = new Set<number>();
+  for (const part of text.split(",")) {
+    const m = /^(\d+)(?:-(\d+))?$/.exec(part);
+    const from = Number(m?.[1]), to = Number(m?.[2] ?? m?.[1]);
+    if (!m || from < 1 || to > count || from > to) throw new Error(`Points are written like 1,3,5-8, with numbers from 1 to ${count}.`);
+    for (let n = from; n <= to; n++) out.add(n);
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
 export function deletePoint(doc: Doc, n: number): Doc {
   return change(doc, (s) => {
     const i = index(s, n);

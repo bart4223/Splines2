@@ -2,14 +2,26 @@ import * as c from "./core/index.ts";
 import saucerUrl from "./assets/saucer.png";
 import saucerOffUrl from "./assets/saucer-off.png";
 
-type Drag = { kind: "point" | "handle"; n: number; sign: number; base: c.Doc; preview: c.Doc };
+type Drag = {
+  /** "move" drags the points ns, "box" spans a selection rectangle. */
+  kind: "move" | "handle" | "box";
+  n: number;
+  sign: number;
+  ns: number[];
+  from: c.Vec;
+  to: c.Vec;
+  /** A click without moving selects only this point. */
+  only: number | null;
+  base: c.Doc;
+  preview: c.Doc;
+};
 type Win = {
   no: number;
   el: HTMLElement;
   canvas: HTMLCanvasElement;
   title: HTMLElement;
   history: c.History;
-  selected: number | null; // id of the selected point
+  selected: number[]; // ids of the selected points
   drag: Drag | null;
   /** Ships keep flying on their spline; new ones join the active spline. */
   ships: c.Ship[];
@@ -336,8 +348,16 @@ function draw(w: Win): void {
       }
       g.fillStyle = color("--point");
       g.beginPath();
-      g.arc(p.x, p.y, (p.id === w.selected ? 7 : 5) / k, 0, 7);
+      g.arc(p.x, p.y, (w.selected.includes(p.id) ? 7 : 5) / k, 0, 7);
       g.fill();
+      // With several points selected a ring makes them stand out.
+      if (w.selected.length > 1 && w.selected.includes(p.id)) {
+        g.strokeStyle = color("--ink");
+        g.lineWidth = 1.5 / k;
+        g.beginPath();
+        g.arc(p.x, p.y, 10 / k, 0, 7);
+        g.stroke();
+      }
       g.fillStyle = color("--ink");
       g.font = `${11 / k}px system-ui, sans-serif`;
       g.fillText(String(i + 1), p.x + 8 / k, p.y - 6 / k);
@@ -347,6 +367,14 @@ function draw(w: Win): void {
   const current = activeOf(doc);
   if (current && constructing(w)) notes.push(drawCasteljau(g, w, current, color, k));
   drawShips(g, w, doc, color("--halo"));
+  const box = w.drag?.kind === "box" ? w.drag : null;
+  if (box) {
+    g.strokeStyle = color("--ink");
+    g.lineWidth = 1 / k;
+    g.setLineDash([4 / k, 3 / k]);
+    g.strokeRect(box.from.x, box.from.y, box.to.x - box.from.x, box.to.y - box.from.y);
+    g.setLineDash([]);
+  }
   // Corner information in screen coordinates.
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (w.profile !== "linear") drawProfile(g, w, color, width, height);
@@ -429,7 +457,8 @@ function syncToolbar(): void {
   $<HTMLInputElement>("cPath").checked = active?.showPath ?? true;
   $<HTMLInputElement>("cAxes").checked = !!active?.axes;
   $<HTMLInputElement>("cStars").checked = !!active?.stars;
-  $<HTMLButtonElement>("bDelete").disabled = !s?.points.some((p) => p.id === active?.selected);
+  $<HTMLButtonElement>("bAll").disabled = !s?.points.length;
+  $<HTMLButtonElement>("bDelete").disabled = !s?.points.some((p) => active?.selected.includes(p.id));
   $<HTMLButtonElement>("bUndo").disabled = !active?.history.canUndo;
   $<HTMLButtonElement>("bRedo").disabled = !active?.history.canRedo;
   const flying = !!active?.ships.some((x) => x.flying);
@@ -485,33 +514,52 @@ function pointerDown(w: Win, e: PointerEvent): void {
   const doc = w.history.doc;
   const s = activeOf(doc);
   const hit = (a: c.Vec, x: number, y: number) => Math.hypot(a.x - x, a.y - y) <= 9 / w.view.scale;
-  const start = (kind: Drag["kind"], n: number, sign = 1) => {
-    w.drag = { kind, n, sign, base: doc, preview: doc };
+  const start = (kind: Drag["kind"], more: Partial<Drag> = {}) => {
+    w.drag = { kind, n: 0, sign: 1, ns: [], from: at, to: at, only: null, base: doc, preview: doc, ...more };
     w.canvas.setPointerCapture(e.pointerId);
+    refresh();
   };
+  const all = s?.points.map((_p, i) => i + 1) ?? [];
+  // Alt drags the whole spline, wherever the pointer is.
+  if (e.altKey && s?.points.length) {
+    w.selected = s.points.map((p) => p.id);
+    return start("move", { ns: all });
+  }
   if (s) {
     const i = s.points.findIndex((p) => hit(at, p.x, p.y));
     if (i >= 0) {
-      w.selected = s.points[i].id;
-      start("point", i + 1);
-      return refresh();
+      const id = s.points[i].id;
+      if (e.shiftKey) {
+        w.selected = w.selected.includes(id) ? w.selected.filter((x) => x !== id) : [...w.selected, id];
+        return refresh();
+      }
+      const group = w.selected.includes(id);
+      if (!group) w.selected = [id];
+      return start("move", { ns: selectedNumbers(w), only: group ? id : null });
     }
     if (s.type === "bezier" && s.points.length > 1) {
       for (let k = 0; k < s.points.length; k++) {
         const h = c.handleOf(s, k), p = s.points[k];
         for (const sign of [1, -1]) {
-          if (hit(at, p.x + sign * h.x, p.y + sign * h.y)) return start("handle", k + 1, sign);
+          if (hit(at, p.x + sign * h.x, p.y + sign * h.y)) return start("handle", { n: k + 1, sign });
         }
       }
     }
   }
+  // Shift on empty space spans a rectangle.
+  if (e.shiftKey) return start("box");
   // Empty space: append a point, creating the first spline when there is none.
   let next = doc;
   if (!s) next = c.newSpline(next, c.freeName(next), $<HTMLSelectElement>("sType").value === "Bezier" ? "bezier" : "catmullrom");
-  w.selected = next.nextId;
+  w.selected = [next.nextId];
   next = c.addPoint(next, at.x, at.y);
   w.history.commit(next);
   refresh();
+}
+
+/** Numbers of the selected points on the active spline. */
+function selectedNumbers(w: Win): number[] {
+  return activeOf(w.history.doc)?.points.flatMap((p, i) => (w.selected.includes(p.id) ? [i + 1] : [])) ?? [];
 }
 
 function pointerMove(w: Win, e: PointerEvent): void {
@@ -519,19 +567,29 @@ function pointerMove(w: Win, e: PointerEvent): void {
   say(`x ${at.x}  y ${at.y}`);
   const d = w.drag;
   if (!d) return;
-  const p = c.activeSpline(d.base).points[d.n - 1];
-  if (d.kind === "point") {
-    d.preview = at.x === p.x && at.y === p.y ? d.base : c.movePoint(d.base, d.n, at.x, at.y);
-  } else {
+  d.to = at;
+  if (at.x !== d.from.x || at.y !== d.from.y) d.only = null;
+  if (d.kind === "move") {
+    d.preview = c.movePoints(d.base, d.ns, at.x - d.from.x, at.y - d.from.y);
+  } else if (d.kind === "handle") {
+    const p = c.activeSpline(d.base).points[d.n - 1];
     d.preview = c.setHandle(d.base, d.n, { x: d.sign * (at.x - p.x), y: d.sign * (at.y - p.y) });
   }
   draw(w);
 }
 
 function pointerUp(w: Win): void {
-  if (!w.drag) return;
-  w.history.commit(w.drag.preview);
+  const d = w.drag;
+  if (!d) return;
   w.drag = null;
+  if (d.kind === "box") {
+    const inside = (v: number, a: number, b: number) => v >= Math.min(a, b) && v <= Math.max(a, b);
+    const found = activeOf(d.base)?.points.filter((p) => inside(p.x, d.from.x, d.to.x) && inside(p.y, d.from.y, d.to.y)) ?? [];
+    w.selected = found.map((p) => p.id);
+  } else {
+    w.history.commit(d.preview);
+    if (d.only !== null) w.selected = [d.only];
+  }
   refresh();
 }
 
@@ -544,7 +602,7 @@ function openWindow(doc: c.Doc = c.emptyDoc(), name: string | null = null): Win 
   el.innerHTML = `<div class="wh"><b></b><button type="button" title="Fenster schließen">×</button></div><canvas></canvas>`;
   const head = el.querySelector<HTMLElement>(".wh")!;
   const close = head.querySelector("button")!;
-  const w: Win = { no, el, canvas: el.querySelector("canvas")!, title: head.querySelector("b")!, history: new c.History(doc), selected: null, drag: null, ships: [], speed: c.DEFAULT_SPEED, profile: "linear", casteljau: false, curvature: false, clock: 0, name, saved: doc, overlay: false, axes: false, stars: false, showPath: true, view: c.IDENTITY, fitted: false };
+  const w: Win = { no, el, canvas: el.querySelector("canvas")!, title: head.querySelector("b")!, history: new c.History(doc), selected: [], drag: null, ships: [], speed: c.DEFAULT_SPEED, profile: "linear", casteljau: false, curvature: false, clock: 0, name, saved: doc, overlay: false, axes: false, stars: false, showPath: true, view: c.IDENTITY, fitted: false };
   wins.push(w);
   desk.append(el);
   el.addEventListener("pointerdown", () => focus(w));
@@ -869,6 +927,13 @@ const app: c.App = {
     startTicker();
     return w.ships.length > 1 ? `${w.ships.length} ships are flying.` : `The ship flies on ${s.name}.`;
   },
+  selectAll: () => {
+    const w = active;
+    const s = w && activeOf(w.history.doc);
+    if (!w || !s?.points.length) return "There are no points.";
+    w.selected = s.points.map((p) => p.id);
+    return `${w.selected.length} points selected.`;
+  },
   showAll: () => {
     const w = active;
     if (!w) return;
@@ -1048,10 +1113,15 @@ $("sSpline").addEventListener("change", () => run(`Spline.Select ${$<HTMLSelectE
 $("cClosed").addEventListener("change", () => run($<HTMLInputElement>("cClosed").checked ? "Spline.Close" : "Spline.Open"));
 function deleteSelected(): void {
   if (!active || pathHidden(active)) return;
-  const n = (activeOf(active.history.doc)?.points.findIndex((p) => p.id === active!.selected) ?? -1) + 1;
-  if (n > 0) run(`Spline.DeletePoint ${n}`);
+  const ns = selectedNumbers(active);
+  if (!ns.length) return;
+  if (ns.length === 1) return void run(`Spline.DeletePoint ${ns[0]}`);
+  active.history.commit(c.deletePoints(active.history.doc, ns));
+  active.selected = [];
+  refresh();
 }
 $("bDelete").addEventListener("click", deleteSelected);
+$("bAll").addEventListener("click", () => run("Spline.SelectAll"));
 $("bUndo").addEventListener("click", () => run("Edit.Undo"));
 $("bRedo").addEventListener("click", () => run("Edit.Redo"));
 function toggleConsole(): void {
@@ -1073,6 +1143,18 @@ document.addEventListener("keydown", (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
     e.preventDefault();
     run(e.shiftKey ? "Edit.Redo" : "Edit.Undo");
+  } else if (mod && key === "a") {
+    e.preventDefault();
+    run("Spline.SelectAll");
+  } else if (e.key === "Escape") {
+    if (active) active.selected = [];
+    refresh();
+  } else if (e.key.startsWith("Arrow") && !mod && active && !pathHidden(active) && selectedNumbers(active).length) {
+    e.preventDefault();
+    const step = e.shiftKey ? 10 : 1;
+    const [dx, dy] = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key] ?? [0, 0];
+    active.history.commit(c.movePoints(active.history.doc, selectedNumbers(active), dx, dy));
+    refresh();
   } else if (e.key === "Delete" || e.key === "Backspace") {
     e.preventDefault();
     deleteSelected();
@@ -1135,6 +1217,7 @@ function icon(): string {
     ] },
     { role: "editMenu" },
     { label: "Spline", submenu: [
+      { label: "Alle Punkte auswählen", click: () => run("Spline.SelectAll") },
       item("Rückgängig (⌘Z)", "Edit.Undo"),
       item("Wiederholen (Umschalt+⌘Z)", "Edit.Redo"),
       { type: "separator" },
